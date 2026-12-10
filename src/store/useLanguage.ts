@@ -1,6 +1,20 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
+
+const memoryStorage: StateStorage = {
+  getItem: () => null,
+  setItem: () => undefined,
+  removeItem: () => undefined,
+};
+
+function resolveAsyncStorage(): StateStorage {
+  try {
+    const mod = require('@react-native-async-storage/async-storage');
+    return (mod?.default ?? mod) as StateStorage;
+  } catch {
+    return memoryStorage;
+  }
+}
 
 export type AppLanguage = 'en' | 'ms';
 
@@ -24,7 +38,7 @@ export const useLanguage = create<LanguageState>()(
     }),
     {
       name: 'raun-language-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => resolveAsyncStorage()),
       onRehydrateStorage: () => state => {
         state?.setHasHydrated(true);
       },

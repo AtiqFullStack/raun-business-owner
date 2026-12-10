@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthState } from '../types/auth';
+import { useLoyaltyAuth } from './useLoyaltyAuth';
 
 export const useAuth = create<AuthState>()(
   persist(
@@ -17,6 +18,10 @@ export const useAuth = create<AuthState>()(
       },
 
       login: (user, token, ownerMeta) => {
+        const loyaltyState = useLoyaltyAuth.getState();
+        if (loyaltyState.loyaltyToken && loyaltyState.ownerUserId !== user?.id) {
+          loyaltyState.clearLoyaltySession();
+        }
         set({
           user,
           token,
@@ -47,6 +52,7 @@ export const useAuth = create<AuthState>()(
       },
 
       logout: () => {
+        useLoyaltyAuth.getState().clearLoyaltySession();
         set({
           user: null,
           token: null,

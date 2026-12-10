@@ -1,5 +1,5 @@
 import DemandDashboard from './DemandDashboard';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -30,6 +30,7 @@ import { resetTo } from '../navigation/navigationRef';
 import { useAuth } from '../store/useAuth';
 import { useLoyaltyAuth } from '../store/useLoyaltyAuth';
 import {
+  ensureOwnerLoyaltySession,
   fetchMerchantSummary,
   isLoyaltyUnauthorized,
   type MerchantSummaryResponse,
@@ -94,10 +95,16 @@ function BusinessHomeScreen() {
   const navigation =
     useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const logout = useAuth(state => state.logout);
+  const appToken = useAuth(state => state.token);
+  const ownerUserId = useAuth(state => state.user?.id ?? null);
   const userName = useAuth(state => state.user?.name);
   const loyaltyToken = useLoyaltyAuth(state => state.loyaltyToken);
+  const loyaltyOwnerId = useLoyaltyAuth(state => state.ownerUserId);
   const clearLoyaltySession = useLoyaltyAuth(
     state => state.clearLoyaltySession,
+  );
+  const hasMatchingLoyalty = Boolean(
+    loyaltyToken && (!ownerUserId || loyaltyOwnerId === ownerUserId),
   );
   const [loyaltySummary, setLoyaltySummary] =
     useState<MerchantSummaryResponse | null>(null);
@@ -106,9 +113,16 @@ function BusinessHomeScreen() {
 
   const loadSummary = useCallback(
     async (isRefresh = false) => {
-      if (!loyaltyToken) {
-        setLoyaltySummary(null);
-        return;
+      if (!hasMatchingLoyalty) {
+        if (loyaltyToken && ownerUserId && loyaltyOwnerId !== ownerUserId) {
+          clearLoyaltySession();
+          setLoyaltySummary(null);
+        }
+        const session = await ensureOwnerLoyaltySession(appToken, language);
+        if (!session) {
+          setLoyaltySummary(null);
+          return;
+        }
       }
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
@@ -125,8 +139,22 @@ function BusinessHomeScreen() {
         setRefreshing(false);
       }
     },
-    [loyaltyToken, clearLoyaltySession],
+    [
+      hasMatchingLoyalty,
+      loyaltyToken,
+      ownerUserId,
+      loyaltyOwnerId,
+      appToken,
+      language,
+      clearLoyaltySession,
+    ],
   );
+
+  useEffect(() => {
+    if (!hasMatchingLoyalty && appToken) {
+      ensureOwnerLoyaltySession(appToken, language).catch(() => {});
+    }
+  }, [hasMatchingLoyalty, appToken, language]);
 
   useFocusEffect(
     useCallback(() => {
@@ -146,7 +174,7 @@ function BusinessHomeScreen() {
       value: loyaltySummary ? String(loyaltySummary.stats.totalMembers) : '--',
       hint: loyaltySummary
         ? t('home.active30d', { count: loyaltySummary.stats.activeMembers })
-        : t('home.notConnected'),
+        : t('home.days30'),
       accent: false,
     },
     {
@@ -325,26 +353,24 @@ function BusinessHomeScreen() {
               style={styles.loyaltyPrimaryBtn}
               onPress={() =>
                 navigation.navigate('Loyalty', {
-                  screen: loyaltySummary ? 'LoyaltyScan' : 'LoyaltyHub',
+                  screen: 'LoyaltyScan',
                 })
               }
             >
               <OptionalIcon Icon={ScanLine} size={14} color="#FFFFFF" />
               <Text style={styles.loyaltyPrimaryText}>
-                {loyaltySummary ? t('home.scanVerify') : t('home.connectLoyalty')}
+                {t('home.scanVerify')}
               </Text>
             </TouchableOpacity>
-            {loyaltySummary ? (
-              <TouchableOpacity
-                style={styles.loyaltyOutlineBtn}
-                onPress={() =>
-                  navigation.navigate('Loyalty', { screen: 'LoyaltyCustomers' })
-                }
-              >
-                <OptionalIcon Icon={Users} size={14} color={colors.primary} />
-                <Text style={styles.loyaltyOutlineText}>{t('home.customers')}</Text>
-              </TouchableOpacity>
-            ) : null}
+            <TouchableOpacity
+              style={styles.loyaltyOutlineBtn}
+              onPress={() =>
+                navigation.navigate('Loyalty', { screen: 'LoyaltyCustomers' })
+              }
+            >
+              <OptionalIcon Icon={Users} size={14} color={colors.primary} />
+              <Text style={styles.loyaltyOutlineText}>{t('home.customers')}</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.loyaltyOutlineBtn}
               onPress={() =>
@@ -415,9 +441,7 @@ function BusinessHomeScreen() {
           ) : (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>
-                {loyaltySummary
-                  ? t('home.noTxsConnected')
-                  : t('home.noTxsDisconnected')}
+                {t('home.noTxsConnected')}
               </Text>
             </View>
           )}

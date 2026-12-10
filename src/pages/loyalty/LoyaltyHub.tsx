@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -19,9 +18,7 @@ import {
   CreditCard,
   Gift,
   Globe,
-  LogOut,
   Megaphone,
-  QrCode,
   RotateCcw,
   ScanLine,
   Settings,
@@ -31,13 +28,11 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import CommonHeader from '../../components/CommonHeader';
 import {
+  ensureOwnerLoyaltySession,
   extractLoyaltyError,
   fetchMerchantSummary,
   isLoyaltyUnauthorized,
-  logoutLoyaltySession,
-  requestLoyaltyOtp,
   reverseLoyaltyTransaction,
-  verifyLoyaltyOtp,
   type MerchantSummaryResponse,
 } from '../../services/loyaltyService';
 import { useAuth } from '../../store/useAuth';
@@ -115,26 +110,20 @@ function formatTxDelta(t: MerchantSummaryResponse['recentTransactions'][number])
 }
 
 export default function LoyaltyHub({ navigation }: Props) {
-  const { t } = useT();
+  const { t, language } = useT();
   const showToast = useToast(s => s.showToast);
-  const ownerPhone = useAuth(s => s.user?.profileDetails?.phoneNumber ?? '');
-  const {
-    loyaltyToken,
-    loyaltyPhone,
-    portalUrl,
-    setLoyaltySession,
-    setMerchantId,
-    setPortalUrl,
-    clearLoyaltySession,
-  } = useLoyaltyAuth();
+  const appToken = useAuth(s => s.token);
+  const ownerUserId = useAuth(s => s.user?.id ?? null);
+  const loyaltyToken = useLoyaltyAuth(state => state.loyaltyToken);
+  const loyaltyOwnerId = useLoyaltyAuth(state => state.ownerUserId);
+  const portalUrl = useLoyaltyAuth(state => state.portalUrl);
+  const setMerchantId = useLoyaltyAuth(state => state.setMerchantId);
+  const clearLoyaltySession = useLoyaltyAuth(state => state.clearLoyaltySession);
+  const hasMatchingLoyalty = Boolean(
+    loyaltyToken && (!ownerUserId || loyaltyOwnerId === ownerUserId),
+  );
 
-  const [phone, setPhone] = useState(loyaltyPhone || ownerPhone || '7000101');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [urlInput, setUrlInput] = useState(portalUrl);
-  const [showUrlEdit, setShowUrlEdit] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
-
+  const [syncing, setSyncing] = useState(false);
   const [summary, setSummary] = useState<MerchantSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -142,10 +131,25 @@ export default function LoyaltyHub({ navigation }: Props) {
 
   const loadSummary = useCallback(
     async (isRefresh = false) => {
-      if (!loyaltyToken) return;
+      setError(null);
+      let activeToken = hasMatchingLoyalty ? loyaltyToken : null;
+      if (!activeToken) {
+        if (loyaltyToken && ownerUserId && loyaltyOwnerId !== ownerUserId) {
+          clearLoyaltySession();
+          setSummary(null);
+        }
+        setSyncing(true);
+        const session = await ensureOwnerLoyaltySession(appToken, language);
+        setSyncing(false);
+        activeToken = session?.token ?? null;
+      }
+      if (!activeToken) {
+        setSummary(null);
+        setError(t('loyalty.syncFailed'));
+        return;
+      }
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
-      setError(null);
       try {
         const res = await fetchMerchantSummary();
         setSummary(res);
@@ -153,8 +157,19 @@ export default function LoyaltyHub({ navigation }: Props) {
       } catch (err) {
         if (isLoyaltyUnauthorized(err)) {
           clearLoyaltySession();
+          const refreshed = await ensureOwnerLoyaltySession(appToken, language);
+          if (refreshed) {
+            try {
+              const res = await fetchMerchantSummary();
+              setSummary(res);
+              setMerchantId(res.merchant.id);
+              return;
+            } catch {
+              // fall through to error state
+            }
+          }
           setSummary(null);
-          showToast(t('loyalty.sessionExpired'), 'error');
+          setError(t('loyalty.syncFailed'));
           return;
         }
         const msg = extractLoyaltyError(err);
@@ -164,65 +179,25 @@ export default function LoyaltyHub({ navigation }: Props) {
         setRefreshing(false);
       }
     },
-    [loyaltyToken, setMerchantId, clearLoyaltySession, showToast, t],
+    [
+      hasMatchingLoyalty,
+      loyaltyToken,
+      ownerUserId,
+      loyaltyOwnerId,
+      appToken,
+      language,
+      setMerchantId,
+      clearLoyaltySession,
+      t,
+    ],
   );
 
   useFocusEffect(
     useCallback(() => {
-      if (loyaltyToken) {
-        loadSummary(Boolean(summary));
-      } else {
-        setSummary(null);
-      }
+      loadSummary(Boolean(summary));
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loyaltyToken]),
+    }, [hasMatchingLoyalty, loyaltyToken, ownerUserId, appToken]),
   );
-
-  const handleSendOtp = async () => {
-    const trimmed = phone.trim();
-    if (!trimmed) return;
-    setAuthBusy(true);
-    try {
-      const res = await requestLoyaltyOtp(trimmed);
-      if (res.devCode) {
-        // Auto-complete sign-in in dev mode for 1-tap connect.
-        const verified = await verifyLoyaltyOtp(trimmed, res.devCode);
-        setLoyaltySession({ token: verified.token, phone: trimmed });
-        setOtp('');
-        setOtpSent(false);
-        showToast(t('loyalty.connected'), 'success');
-      } else {
-        setOtpSent(true);
-        showToast(t('loyalty.otpSent'), 'success');
-      }
-    } catch (err) {
-      showToast(extractLoyaltyError(err), 'error');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (!phone.trim() || !otp.trim()) return;
-    setAuthBusy(true);
-    try {
-      const res = await verifyLoyaltyOtp(phone.trim(), otp.trim());
-      setLoyaltySession({ token: res.token, phone: phone.trim() });
-      setOtp('');
-      setOtpSent(false);
-      showToast(t('loyalty.connected'), 'success');
-    } catch (err) {
-      showToast(extractLoyaltyError(err), 'error');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleDisconnect = async () => {
-    await logoutLoyaltySession();
-    clearLoyaltySession();
-    setSummary(null);
-  };
 
   const handleReverse = (txId: string) => {
     Alert.alert(t('loyalty.reverseTitle'), t('loyalty.reverseMsg'), [
@@ -277,15 +252,6 @@ export default function LoyaltyHub({ navigation }: Props) {
             >
               <Globe size={18} color="#FFFFFF" />
             </TouchableOpacity>
-            {loyaltyToken ? (
-              <TouchableOpacity
-                onPress={handleDisconnect}
-                style={styles.headerBtn}
-                accessibilityLabel={t('common.logout')}
-              >
-                <LogOut size={17} color="#FFFFFF" />
-              </TouchableOpacity>
-            ) : null}
           </View>
         }
       />
@@ -301,124 +267,22 @@ export default function LoyaltyHub({ navigation }: Props) {
           />
         }
       >
-        {!loyaltyToken ? (
-          <View style={styles.card}>
-            <View style={styles.cardTitleRow}>
-              <QrCode size={20} color={colors.primary} />
-              <Text style={styles.cardTitle}>{t('loyalty.connectTitle')}</Text>
-            </View>
-            <Text style={styles.muted}>{t('loyalty.connectDesc')}</Text>
-
-            <Text style={styles.inputLabel}>{t('login.mobileLabel')}</Text>
-            <TextInput
-              style={styles.input}
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="7000101"
-              placeholderTextColor={colors.placeholder}
-              keyboardType="phone-pad"
-            />
-
-            {otpSent ? (
-              <>
-                <Text style={styles.inputLabel}>{t('loyalty.otpLabel')}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={otp}
-                  onChangeText={setOtp}
-                  placeholder={t('loyalty.otpPh')}
-                  placeholderTextColor={colors.placeholder}
-                  keyboardType="number-pad"
-                />
-                <TouchableOpacity
-                  style={styles.primaryBtn}
-                  disabled={authBusy}
-                  onPress={handleVerifyOtp}
-                >
-                  {authBusy ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryBtnText}>
-                      {t('loyalty.verifyConnect')}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </>
-            ) : (
-              <TouchableOpacity
-                style={styles.primaryBtn}
-                disabled={authBusy}
-                onPress={handleSendOtp}
-              >
-                {authBusy ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>
-                    {t('loyalty.quickConnect')}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={styles.linkRow}
-              onPress={() => setShowUrlEdit(v => !v)}
-            >
-              <Text style={styles.linkText}>
-                {showUrlEdit ? t('loyalty.hideServer') : `Server: ${portalUrl}`}
-              </Text>
-            </TouchableOpacity>
-
-            {showUrlEdit ? (
-              <View style={styles.urlBox}>
-                <TextInput
-                  style={styles.input}
-                  value={urlInput}
-                  onChangeText={setUrlInput}
-                  autoCapitalize="none"
-                  placeholder="http://localhost:3000"
-                  placeholderTextColor={colors.placeholder}
-                />
-                <TouchableOpacity
-                  style={styles.outlineBtn}
-                  onPress={() => {
-                    setPortalUrl(urlInput);
-                    showToast(t('loyalty.serverUrlUpdated'), 'success');
-                    setShowUrlEdit(false);
-                  }}
-                >
-                  <Text style={styles.outlineBtnText}>
-                    {t('loyalty.saveUrl')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            <TouchableOpacity
-              style={styles.outlineBtn}
-              onPress={() =>
-                navigation.navigate('LoyaltyWebPortal', {
-                  path: '/merchant',
-                  title: t('home.merchantWebPortal'),
-                })
-              }
-            >
-              <Globe size={16} color={colors.primary} />
-              <Text style={styles.outlineBtnText}>
-                {t('loyalty.openDirect')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : loading && !summary ? (
+        {(syncing || loading) && !summary ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.muted, { marginTop: 10 }]}>
+              {t('loyalty.syncingWorkspace')}
+            </Text>
           </View>
-        ) : error && !summary ? (
+        ) : (error || !loyaltyToken) && !summary ? (
           <View style={styles.card}>
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorText}>{error || t('loyalty.syncFailed')}</Text>
+            <Text style={[styles.muted, { marginBottom: 4 }]}>
+              {`Server: ${portalUrl}`}
+            </Text>
             <TouchableOpacity
               style={styles.primaryBtn}
-              onPress={() => loadSummary()}
+              onPress={() => loadSummary(true)}
             >
               <Text style={styles.primaryBtnText}>{t('common.retry')}</Text>
             </TouchableOpacity>
@@ -431,6 +295,7 @@ export default function LoyaltyHub({ navigation }: Props) {
                 })
               }
             >
+              <Globe size={16} color={colors.primary} />
               <Text style={styles.outlineBtnText}>
                 {t('loyalty.openWebPortal')}
               </Text>
@@ -665,21 +530,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     gap: 10,
   },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 15, fontWeight: '800', color: colors.text, flex: 1 },
   sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
   muted: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
-  inputLabel: { fontSize: 12, fontWeight: '700', color: colors.text },
-  input: {
-    height: 44,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.borderDark,
-    paddingHorizontal: 12,
-    color: colors.text,
-    backgroundColor: colors.surfaceMuted,
-    fontSize: 14,
-  },
   primaryBtn: {
     height: 44,
     borderRadius: 10,
@@ -699,9 +552,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   outlineBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
-  linkRow: { alignItems: 'center', paddingVertical: 4 },
-  linkText: { fontSize: 11, color: colors.primary, fontWeight: '600' },
-  urlBox: { gap: 8 },
   errorText: { color: colors.error, fontSize: 13, fontWeight: '600' },
   merchantSwitcher: { gap: 8 },
   merchantChip: {

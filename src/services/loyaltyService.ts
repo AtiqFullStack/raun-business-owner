@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../var/config';
+import { useAuth } from '../store/useAuth';
 import { useLoyaltyAuth } from '../store/useLoyaltyAuth';
 
 export type MerchantSummaryResponse = {
@@ -279,4 +281,90 @@ export async function reverseLoyaltyTransaction(
     },
   );
   return data;
+}
+
+export async function registerOwnerLoyaltyDevice(
+  token: string,
+  platform: 'ios' | 'android',
+) {
+  if (!token || token.length < 20) return;
+  await buildClient().post('/api/v1/devices', { token, platform });
+}
+
+export async function exchangeOwnerLoyaltySso(
+  appToken: string,
+  locale: 'en' | 'ms',
+): Promise<{ token: string; phone: string } | null> {
+  if (!appToken) return null;
+  try {
+    const base = API_BASE_URL.replace(/\/+$/, '');
+    const { data } = await axios.post<{
+      data?: { token?: string; phone?: string };
+      token?: string;
+      phone?: string;
+    }>(
+      `${base}/auth/loyalty-sso`,
+      { locale },
+      {
+        headers: { Authorization: `Bearer ${appToken}` },
+        timeout: 10000,
+      },
+    );
+    const payload = data?.data ?? data;
+    if (payload?.token && payload?.phone) {
+      return { token: payload.token, phone: payload.phone };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+let inFlightSso: Promise<{ token: string; phone: string } | null> | null =
+  null;
+let inFlightSsoToken: string | null = null;
+
+export async function ensureOwnerLoyaltySession(
+  appToken: string | null | undefined,
+  locale: 'en' | 'ms' = 'en',
+): Promise<{ token: string; phone: string } | null> {
+  const currentOwnerId = useAuth.getState().user?.id ?? null;
+  const existing = useLoyaltyAuth.getState();
+
+  if (
+    existing.loyaltyToken &&
+    existing.loyaltyPhone &&
+    currentOwnerId &&
+    existing.ownerUserId === currentOwnerId
+  ) {
+    return { token: existing.loyaltyToken, phone: existing.loyaltyPhone };
+  }
+
+  // Discard any stale token from another account (or pre-owner-binding cache).
+  if (existing.loyaltyToken && existing.ownerUserId !== currentOwnerId) {
+    existing.clearLoyaltySession();
+  }
+
+  if (!appToken) return null;
+
+  if (!inFlightSso || inFlightSsoToken !== appToken) {
+    inFlightSsoToken = appToken;
+    inFlightSso = exchangeOwnerLoyaltySso(appToken, locale)
+      .then(res => {
+        if (res && useAuth.getState().token === appToken) {
+          useLoyaltyAuth.getState().setLoyaltySession({
+            ...res,
+            ownerUserId: useAuth.getState().user?.id ?? currentOwnerId,
+          });
+        }
+        return res;
+      })
+      .finally(() => {
+        if (inFlightSsoToken === appToken) {
+          inFlightSso = null;
+          inFlightSsoToken = null;
+        }
+      });
+  }
+  return inFlightSso;
 }

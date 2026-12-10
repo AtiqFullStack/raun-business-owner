@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -9,10 +9,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { WebView, type WebViewProps } from 'react-native-webview';
+import {
+  WebView,
+  type WebViewMessageEvent,
+  type WebViewProps,
+} from 'react-native-webview';
 import { ArrowLeft, RotateCw } from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import CommonHeader from '../../components/CommonHeader';
+import { ensureOwnerLoyaltySession } from '../../services/loyaltyService';
+import { useAuth } from '../../store/useAuth';
 import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
@@ -21,12 +27,36 @@ import { useT, type AppLanguage, type TranslationKey } from '../../i18n';
 type WebViewHandle = {
   reload: () => void;
   goBack: () => void;
+  injectJavaScript: (script: string) => void;
 };
 const WebViewBox = WebView as unknown as React.ComponentType<
   WebViewProps & { ref?: React.Ref<WebViewHandle> }
 >;
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyWebPortal'>;
+
+const SESSION_SYNC_SCRIPT = `
+(function () {
+  try {
+    if (!window.ReactNativeWebView) return;
+    if (window.location.pathname.indexOf('/login') === 0) return;
+    fetch('/api/v1/auth/session', { credentials: 'include', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.authenticated && d.token) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'RAUN_SESSION_SYNC',
+            token: d.token,
+            phone: d.phone || '',
+            merchantId: d.merchantId || null
+          }));
+        }
+      })
+      .catch(function () {});
+  } catch (e) {}
+  true;
+})();
+`;
 
 function buildNativeShellScript(language: AppLanguage): string {
   return `
@@ -58,8 +88,8 @@ function buildNativeShellScript(language: AppLanguage): string {
       document.head.appendChild(style);
     }
   } catch (e) {}
-  true;
 })();
+${SESSION_SYNC_SCRIPT}
 `;
 }
 
@@ -100,35 +130,101 @@ function titleFromUrl(
 
 export default function LoyaltyWebPortal({ navigation, route }: Props) {
   const { t, language } = useT();
+  const appToken = useAuth(state => state.token);
+  const ownerUserId = useAuth(state => state.user?.id ?? null);
   const portalUrl = useLoyaltyAuth(state => state.portalUrl);
   const loyaltyToken = useLoyaltyAuth(state => state.loyaltyToken);
+  const loyaltyOwnerId = useLoyaltyAuth(state => state.ownerUserId);
   const merchantId = useLoyaltyAuth(state => state.merchantId);
+  const setLoyaltySession = useLoyaltyAuth(state => state.setLoyaltySession);
+  const hasMatchingLoyalty = Boolean(
+    loyaltyToken && (!ownerUserId || loyaltyOwnerId === ownerUserId),
+  );
+  const [ssoReady, setSsoReady] = useState(Boolean(hasMatchingLoyalty || !appToken));
   const path = route.params?.path ?? '/merchant';
   const safePath = path.startsWith('/') ? path : `/${path}`;
   const initialTitle = route.params?.title ?? t('loyalty.businessLoyalty');
 
-  const directSeparator = safePath.includes('?') ? '&' : '?';
-  const targetUrl = loyaltyToken
-    ? `${portalUrl}/api/v1/auth/webview-sso?next=${encodeURIComponent(safePath)}&lang=${language}${
-        merchantId ? `&merchantId=${encodeURIComponent(merchantId)}` : ''
-      }`
-    : `${portalUrl}${safePath}${directSeparator}lang=${language}`;
+  useEffect(() => {
+    if (hasMatchingLoyalty || !appToken) {
+      setSsoReady(true);
+      return;
+    }
+    setSsoReady(false);
+    let mounted = true;
+    ensureOwnerLoyaltySession(appToken, language).finally(() => {
+      if (mounted) setSsoReady(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [hasMatchingLoyalty, appToken, language]);
 
-  const requestHeaders = {
-    'ngrok-skip-browser-warning': 'true',
-    'X-Locale': language,
-    'Accept-Language':
-      language === 'ms' ? 'ms-MY,ms;q=0.9,en;q=0.8' : 'en-US,en;q=0.9',
-    ...(loyaltyToken
-      ? {
-          Authorization: `Bearer ${loyaltyToken}`,
-          'X-Session-Token': loyaltyToken,
-        }
-      : {}),
-    ...(merchantId ? { 'X-Merchant-Id': merchantId } : {}),
-  };
+  // Freeze initial WebView request source per screen/locale/owner so WebView -> Native
+  // session sync does not force-reload the page the user is actively viewing.
+  const initialSource = useMemo(() => {
+    const store = useLoyaltyAuth.getState();
+    const activeToken =
+      store.loyaltyToken && (!ownerUserId || store.ownerUserId === ownerUserId)
+        ? store.loyaltyToken
+        : null;
+    const directSeparator = safePath.includes('?') ? '&' : '?';
+    const uri = activeToken
+      ? `${portalUrl}/api/v1/auth/webview-sso?next=${encodeURIComponent(safePath)}&lang=${language}${
+          merchantId ? `&merchantId=${encodeURIComponent(merchantId)}` : ''
+        }`
+      : `${portalUrl}${safePath}${directSeparator}lang=${language}`;
+    const headers = {
+      'ngrok-skip-browser-warning': 'true',
+      'X-Locale': language,
+      'Accept-Language':
+        language === 'ms' ? 'ms-MY,ms;q=0.9,en;q=0.8' : 'en-US,en;q=0.9',
+      ...(activeToken
+        ? {
+            Authorization: `Bearer ${activeToken}`,
+            'X-Session-Token': activeToken,
+          }
+        : {}),
+      ...(merchantId ? { 'X-Merchant-Id': merchantId } : {}),
+    };
+    return { uri, headers };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portalUrl, safePath, language, ownerUserId, ssoReady]);
 
   const nativeShellScript = buildNativeShellScript(language);
+
+  const handleWebMessage = useCallback(
+    (event: WebViewMessageEvent) => {
+      try {
+        const msg = JSON.parse(event.nativeEvent.data) as {
+          type?: string;
+          token?: string;
+          phone?: string;
+          merchantId?: string | null;
+        };
+        if (msg?.type === 'RAUN_SESSION_SYNC' && msg.token) {
+          const current = useLoyaltyAuth.getState();
+          const nextMerchantId =
+            msg.merchantId !== undefined ? msg.merchantId : current.merchantId;
+          if (
+            current.loyaltyToken !== msg.token ||
+            current.merchantId !== nextMerchantId ||
+            (msg.phone && current.loyaltyPhone !== msg.phone)
+          ) {
+            setLoyaltySession({
+              token: msg.token,
+              phone: msg.phone || current.loyaltyPhone || '',
+              merchantId: nextMerchantId,
+              ownerUserId: ownerUserId ?? current.ownerUserId,
+            });
+          }
+        }
+      } catch {
+        // Ignore non-JSON or unrelated postMessage payloads.
+      }
+    },
+    [setLoyaltySession, ownerUserId],
+  );
 
   const webRef = useRef<WebViewHandle | null>(null);
   const cameraAskedRef = useRef(false);
@@ -216,15 +312,18 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
             <Text style={styles.retryText}>{t('common.tryAgain')}</Text>
           </TouchableOpacity>
         </View>
+      ) : !ssoReady ? (
+        <View style={styles.webWrap}>
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        </View>
       ) : (
         <View style={styles.webWrap}>
           <WebViewBox
-            key={`${language}:${safePath}`}
+            key={`${language}:${safePath}:${ownerUserId ?? 'anon'}`}
             ref={webRef}
-            source={{
-              uri: targetUrl,
-              headers: requestHeaders,
-            }}
+            source={initialSource}
             style={styles.webView}
             javaScriptEnabled
             domStorageEnabled
@@ -243,15 +342,26 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
             setBuiltInZoomControls={false}
             textZoom={100}
             allowsBackForwardNavigationGestures
+            onMessage={handleWebMessage}
             onNavigationStateChange={navState => {
               setCanGoBack(Boolean(navState.canGoBack));
               setHeaderTitle(titleFromUrl(navState.url, initialTitle, t));
               if (navState.url?.includes('/merchant/scan')) {
                 ensureCameraPermission().catch(() => {});
               }
+              if (
+                !navState.loading &&
+                navState.url &&
+                !navState.url.includes('/login')
+              ) {
+                webRef.current?.injectJavaScript(SESSION_SYNC_SCRIPT);
+              }
             }}
             onLoadStart={() => setLoading(true)}
-            onLoadEnd={() => setLoading(false)}
+            onLoadEnd={() => {
+              setLoading(false);
+              webRef.current?.injectJavaScript(SESSION_SYNC_SCRIPT);
+            }}
             onError={(e: { nativeEvent?: { description?: string } }) => {
               setLoading(false);
               setErrorMsg(

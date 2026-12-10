@@ -17,6 +17,12 @@ import {
 } from '@react-native-firebase/messaging';
 import useAxios from './useAxios';
 import { useAuth } from '../store/useAuth';
+import { useLanguage } from '../store/useLanguage';
+import { useLoyaltyAuth } from '../store/useLoyaltyAuth';
+import {
+  ensureOwnerLoyaltySession,
+  registerOwnerLoyaltyDevice,
+} from '../services/loyaltyService';
 import { useToast } from '../store/useToast';
 import {
   useOwnerNotifications,
@@ -110,6 +116,12 @@ export default function useOwnerRealtime() {
             profile.data.isProfileCompleted ??
             useAuth.getState().isProfileCompleted,
         });
+        if ((profile.data.type || useAuth.getState().ownerType) === 'BUSINESS') {
+          ensureOwnerLoyaltySession(
+            token,
+            useLanguage.getState().language,
+          ).catch(() => {});
+        }
         if (!socketListening) {
           useOwnerNotifications.getState().reset(ownerId);
           socket.on('DEMAND_BOOKING_UPDATED', receive);
@@ -127,13 +139,20 @@ export default function useOwnerRealtime() {
         }
         const messaging = getMessaging();
         const saveToken = async (fcmToken: string) => {
-          if (active && useAuth.getState().token === token)
+          if (active && useAuth.getState().token === token) {
             await fetchData({
               url: '/auth/fcm-token',
               method: 'POST',
               data: { fcmToken },
               service: false,
             });
+            if (useLoyaltyAuth.getState().loyaltyToken) {
+              registerOwnerLoyaltyDevice(
+                fcmToken,
+                Platform.OS === 'ios' ? 'ios' : 'android',
+              ).catch(() => {});
+            }
+          }
         };
         if (!pushListening) {
           cleanup.push(

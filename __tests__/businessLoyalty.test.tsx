@@ -82,6 +82,7 @@ import HomeScreen from '../src/pages/HomeScreen';
 import { LanguagePill } from '../src/components/LanguageSwitcher';
 import { useAuth } from '../src/store/useAuth';
 import { useLanguage } from '../src/store/useLanguage';
+import { useLoyaltyAuth } from '../src/store/useLoyaltyAuth';
 import { makeIdempotencyKey } from '../src/services/loyaltyService';
 
 function collectText(node: ReactTestRenderer.ReactTestInstance): string {
@@ -113,7 +114,9 @@ describe('Business Account Loyalty gating', () => {
 
     const text = collectText(renderer.root);
     expect(text).toContain('Raun Digital Loyalty');
-    expect(text).toContain('Connect Loyalty');
+    expect(text).toContain('Scan & Verify');
+    expect(text).not.toContain('Connect Loyalty');
+    expect(text).not.toContain('Not connected');
     expect(text).toContain('ICON_GIFT');
     expect(text).not.toContain('SERVICE_PROVIDER_DASHBOARD');
   });
@@ -152,7 +155,8 @@ describe('Business Account Loyalty gating', () => {
 
     const text = collectText(renderer.root);
     expect(text).toContain('Kesetiaan Digital Raun');
-    expect(text).toContain('Sambung Kesetiaan');
+    expect(text).toContain('Imbas & Sahkan');
+    expect(text).not.toContain('Sambung Kesetiaan');
     expect(text).not.toContain('Raun Digital Loyalty');
   });
 
@@ -177,5 +181,15 @@ describe('Business Account Loyalty gating', () => {
       enBtn.props.onPress();
     });
     expect(useLanguage.getState().language).toBe('en');
+  });
+
+  it('migrates stale ngrok portalUrl back to LOYALTY_PORTAL_URL on rehydrate', () => {
+    const opts = useLoyaltyAuth.persist.getOptions();
+    const state = {
+      ...useLoyaltyAuth.getState(),
+      portalUrl: 'https://d655-2406-b400-75.ngrok-free.app',
+    };
+    opts.onRehydrateStorage?.(state)?.(state, undefined);
+    expect(useLoyaltyAuth.getState().portalUrl).toBe('https://owner.raunbn.com');
   });
 });

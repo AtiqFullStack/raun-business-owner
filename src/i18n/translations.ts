@@ -130,7 +130,7 @@ export const en = {
   'home.loyaltyBannerSub': '{count} new members this month · {role}',
   'home.loyaltyBannerTitle': 'Raun Digital Loyalty',
   'home.loyaltyBannerDesc':
-    'Connect your loyalty account to scan QRs, award points & manage campaigns.',
+    'Scan customer QRs, award points & manage loyalty campaigns.',
   'home.scanVerify': 'Scan & Verify',
   'home.connectLoyalty': 'Connect Loyalty',
   'home.customers': 'Customers',
@@ -208,7 +208,10 @@ export const en = {
   // Loyalty Hub, Scan, Customers & WebPortal
   'loyalty.businessLoyalty': 'Business Loyalty',
   'loyalty.moduleSubtitle': 'Raun Loyalty Module',
-  'loyalty.sessionExpired': 'Loyalty session expired. Please reconnect.',
+  'loyalty.sessionExpired': 'Loyalty session expired. Refreshing session...',
+  'loyalty.syncingWorkspace': 'Loading your loyalty workspace...',
+  'loyalty.syncFailed':
+    'Unable to load your loyalty workspace right now. Please try again.',
   'loyalty.connected': 'Connected to Raun Loyalty!',
   'loyalty.otpSent': 'OTP sent to your mobile number.',
   'loyalty.reverseTitle': 'Reverse Transaction',
@@ -245,6 +248,8 @@ export const en = {
   'loyalty.subscription': 'Subscription',
   'loyalty.raunPoints': 'Raun Points',
   'loyalty.staffRoles': 'Staff & Roles',
+  'loyalty.resetServerReconnect': 'Reset Server URL & Reconnect',
+  'loyalty.disconnectAccount': 'Disconnect & Sign In Again',
 
   'scan.title': 'Scan & Verify',
   'scan.subtitle': 'Member code, voucher code, or camera QR',
@@ -655,7 +660,7 @@ export const ms: Record<TranslationKey, string> = {
   'home.loyaltyBannerSub': '{count} ahli baharu bulan ini · {role}',
   'home.loyaltyBannerTitle': 'Kesetiaan Digital Raun',
   'home.loyaltyBannerDesc':
-    'Sambungkan akaun kesetiaan anda untuk mengimbas QR, memberi mata & mengurus kempen.',
+    'Imbas QR pelanggan, beri mata & urus kempen kesetiaan anda.',
   'home.scanVerify': 'Imbas & Sahkan',
   'home.connectLoyalty': 'Sambung Kesetiaan',
   'home.customers': 'Pelanggan',
@@ -734,7 +739,10 @@ export const ms: Record<TranslationKey, string> = {
   // Loyalty Hub, Scan, Customers & WebPortal
   'loyalty.businessLoyalty': 'Kesetiaan Perniagaan',
   'loyalty.moduleSubtitle': 'Modul Kesetiaan Raun',
-  'loyalty.sessionExpired': 'Sesi kesetiaan tamat tempoh. Sila sambung semula.',
+  'loyalty.sessionExpired': 'Sesi kesetiaan tamat tempoh. Menyegar semula sesi...',
+  'loyalty.syncingWorkspace': 'Memuatkan ruang kerja kesetiaan anda...',
+  'loyalty.syncFailed':
+    'Tidak dapat memuatkan ruang kerja kesetiaan buat masa ini. Sila cuba lagi.',
   'loyalty.connected': 'Berjaya disambungkan ke Raun Kesetiaan!',
   'loyalty.otpSent': 'OTP dihantar ke nombor telefon anda.',
   'loyalty.reverseTitle': 'Batalkan Transaksi',
@@ -771,6 +779,8 @@ export const ms: Record<TranslationKey, string> = {
   'loyalty.subscription': 'Langganan',
   'loyalty.raunPoints': 'Mata Raun',
   'loyalty.staffRoles': 'Kakitangan & Peranan',
+  'loyalty.resetServerReconnect': 'Tetapkan Semula URL & Sambung Semula',
+  'loyalty.disconnectAccount': 'Putuskan Sambungan & Log Masuk Semula',
 
   'scan.title': 'Imbas & Sahkan',
   'scan.subtitle': 'Kod ahli, kod baucar atau kamera QR',
