@@ -13,25 +13,29 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-jest.mock('lucide-react-native', () => ({
-  Bell: () => null,
-  Menu: () => null,
-  LogOut: () => null,
-  QrCode: () => null,
-  ScanLine: () => null,
-  Globe: () => null,
-  Users: () => null,
-  Gift: () => null,
-  Megaphone: () => null,
-  UserCog: () => null,
-  CreditCard: () => null,
-  ArrowUpRight: () => null,
-  CalendarDays: () => null,
-  CalendarCheck2: () => null,
-  ChevronRight: () => null,
-  Clock3: () => null,
-  Wallet: () => null,
-}));
+jest.mock('lucide-react-native', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return {
+    Bell: () => null,
+    Menu: () => null,
+    LogOut: () => null,
+    QrCode: () => null,
+    ScanLine: () => null,
+    Globe: () => null,
+    Users: () => null,
+    Gift: React.forwardRef(() => React.createElement(Text, null, 'ICON_GIFT')),
+    Megaphone: () => null,
+    UserCog: () => null,
+    CreditCard: () => null,
+    ArrowUpRight: () => null,
+    CalendarDays: () => null,
+    CalendarCheck2: () => null,
+    ChevronRight: () => null,
+    Clock3: () => null,
+    Wallet: () => null,
+  };
+});
 
 jest.mock('../src/assets/svg/Logo.svg', () => () => null);
 jest.mock('../src/navigation/navigationRef', () => ({ resetTo: jest.fn() }));
@@ -110,6 +114,7 @@ describe('Business Account Loyalty gating', () => {
     const text = collectText(renderer.root);
     expect(text).toContain('Raun Digital Loyalty');
     expect(text).toContain('Connect Loyalty');
+    expect(text).toContain('ICON_GIFT');
     expect(text).not.toContain('SERVICE_PROVIDER_DASHBOARD');
   });
 

@@ -12,8 +12,6 @@ import BookingScreen from '../pages/BookingScreen';
 import BookingDetailsScreen from '../pages/BookingDetailsScreen';
 import Profile from '../pages/Profile';
 import EditProfile from '../pages/EditProfile';
-import MyCards from '../pages/MyCards';
-import SelectLocation from '../pages/SelectLocation';
 import HomeScreen from '../pages/HomeScreen';
 import LoyaltyHub from '../pages/loyalty/LoyaltyHub';
 import LoyaltyScan from '../pages/loyalty/LoyaltyScan';
@@ -47,8 +45,6 @@ export type BookingStackParamList = {
 export type AccountStackParamList = {
   Profile: undefined;
   EditProfile: undefined;
-  MyCards: undefined;
-  SelectLocation: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -105,8 +101,6 @@ function AccountTab() {
     <AccountStack.Navigator screenOptions={{ headerShown: false }}>
       <AccountStack.Screen name="Profile" component={Profile} />
       <AccountStack.Screen name="EditProfile" component={EditProfile} />
-      <AccountStack.Screen name="MyCards" component={MyCards} />
-      <AccountStack.Screen name="SelectLocation" component={SelectLocation} />
     </AccountStack.Navigator>
   );
 }

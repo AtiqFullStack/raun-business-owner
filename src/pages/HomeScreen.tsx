@@ -53,7 +53,11 @@ function OptionalIcon({
   size: number;
   color: string;
 }) {
-  return typeof Icon === 'function' ? <Icon size={size} color={color} /> : null;
+  // lucide-react-native icons are React.forwardRef objects (`typeof Icon === 'object'`).
+  const isRenderable =
+    typeof Icon === 'function' ||
+    (typeof Icon === 'object' && Icon !== null && '$$typeof' in Icon);
+  return isRenderable ? <Icon size={size} color={color} /> : null;
 }
 
 function formatTxDelta(
