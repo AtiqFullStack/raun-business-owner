@@ -57,6 +57,9 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 
+	<key>NSCameraUsageDescription</key>
+	<string>Camera access is needed to scan customer loyalty QR codes and vouchers.</string>
+
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>We need your location to show nearby services</string>
 

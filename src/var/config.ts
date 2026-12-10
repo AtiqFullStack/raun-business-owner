@@ -8,4 +8,4 @@ export const socketUrl = 'https://socket.raunbn.com/';
 
 // Raun Digital Loyalty Web Portal URL (Next.js + MongoDB).
 export const LOYALTY_PORTAL_URL =
-  'https://l24jtd2x-3000.inc1.devtunnels.ms';
+  'https://owner.raunbn.com';
