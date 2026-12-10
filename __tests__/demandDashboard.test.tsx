@@ -136,7 +136,7 @@ test('BUSINESS accounts keep the business dashboard without requesting the provi
     tree = create(<HomeScreen />);
   });
   expect(mockGetDashboard).not.toHaveBeenCalled();
-  expect(text()).toContain('New Orders');
+  expect(text()).toContain('Raun Digital Loyalty');
   expect(text()).not.toContain('Paid services');
 });
 test('provider dashboard metrics refresh after a realtime booking change', async () => {

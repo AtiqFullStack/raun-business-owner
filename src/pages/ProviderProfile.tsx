@@ -43,10 +43,20 @@ import getImageUrl from '../utils/urlConvertor';
 export default function ProviderProfile() {
   const navigation =
     useNavigation<NativeStackNavigationProp<AccountStackParamList>>();
+  const savedUser = useAuth(state => state.user);
   const { profile, loading, error, refresh } = useOwnerProfile();
   const [failedPhoto, setFailedPhoto] = useState<string>();
-  const photo = getImageUrl(profile?.profilePhoto);
-  const name = profile?.fullName || 'Service Provider';
+  const photo = getImageUrl(
+    profile?.profilePhoto || savedUser?.profileDetails?.profileImage,
+  );
+  const name =
+    profile?.fullName ||
+    savedUser?.name ||
+    `${savedUser?.profileDetails?.firstName ?? ''} ${
+      savedUser?.profileDetails?.lastName ?? ''
+    }`.trim() ||
+    'Service Provider';
+  const savedEmail = profile?.email || savedUser?.email || '';
   const initials = name
     .trim()
     .split(/\s+/)
@@ -130,13 +140,56 @@ export default function ProviderProfile() {
               </View>
             )}
             {loading && !profile ? (
-              <>
-              
-              {/* <ActivityIndicator color="#164C48" style={styles.loading} /> */}
-              </>
+              <ActivityIndicator color="#164C48" style={styles.loading} />
+            ) : null}
+            {!profile ? (
+              <View
+                style={[styles.identity, !!error && styles.identityAfterError]}
+              >
+                <View style={styles.identityTop}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.initials}>{initials}</Text>
+                    {photo && failedPhoto !== photo && (
+                      <Image
+                        source={{ uri: photo }}
+                        onError={() => setFailedPhoto(photo)}
+                        style={styles.photo}
+                      />
+                    )}
+                  </View>
+                  <View style={[styles.verification, styles.pendingVerification]}>
+                    <ShieldCheck size={13} color="#B66C32" />
+                    <Text
+                      style={[
+                        styles.verificationText,
+                        styles.pendingVerificationText,
+                      ]}
+                    >
+                      Saved account
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.name}>{name}</Text>
+                <Text style={styles.profession}>Service Provider</Text>
+                <View style={styles.identityFooter}>
+                  <View style={styles.accountType}>
+                    <Wrench size={12} color="#6A8172" />
+                    <Text style={styles.accountTypeLabel}>
+                      Service Provider
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => navigation.navigate('EditProfile')}
+                    style={styles.editButton}
+                  >
+                    <Pencil size={13} color="#164C48" />
+                    <Text style={styles.editLabel}>Edit profile</Text>
+                  </Pressable>
+                </View>
+              </View>
             ) : (
-              profile && (
-                <>
+              <>
                   <View
                     style={[
                       styles.identity,
@@ -382,51 +435,48 @@ export default function ProviderProfile() {
                       ))}
                     </Section>
                   )}
-                  <Section
-                    title="Account"
-                    icon={<ShieldCheck size={17} color="#52765D" />}
-                  >
-                    <View style={styles.email}>
-                      <Mail size={16} color="#7D9182" />
-                      <View style={styles.flex}>
-                        <Text style={styles.smallLabel}>Sign-in email</Text>
-                        <Text style={styles.emailValue}>{profile.email}</Text>
-                      </View>
-                    </View>
-                    <MenuRow
-                      icon={<CalendarDays size={18} color="#52765D" />}
-                      title="My bookings"
-                      onPress={() =>
-                        navigation.getParent()?.navigate('MyBookings', {
-                          screen: 'Booking',
-                          params: { status: 'all', period: undefined },
-                        })
-                      }
-                    />
-                    <MenuRow
-                      icon={<Bell size={18} color="#52765D" />}
-                      title="Notifications"
-                      onPress={() =>
-                        navigation.getParent()?.navigate('Notification')
-                      }
-                    />
-                    {!!profile.rejectionReason && (
-                      <Text style={styles.error}>
-                        {profile.rejectionReason}
-                      </Text>
-                    )}
-                  </Section>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={signOut}
-                    style={styles.signOut}
-                  >
-                    <LogOut size={17} color="#B25C49" />
-                    <Text style={styles.signOutLabel}>Sign out</Text>
-                  </Pressable>
                 </>
-              )
-            )}
+              )}
+            <Section
+              title="Account"
+              icon={<ShieldCheck size={17} color="#52765D" />}
+            >
+              {!!savedEmail && (
+                <View style={styles.email}>
+                  <Mail size={16} color="#7D9182" />
+                  <View style={styles.flex}>
+                    <Text style={styles.smallLabel}>Sign-in email</Text>
+                    <Text style={styles.emailValue}>{savedEmail}</Text>
+                  </View>
+                </View>
+              )}
+              <MenuRow
+                icon={<CalendarDays size={18} color="#52765D" />}
+                title="My bookings"
+                onPress={() =>
+                  navigation.getParent()?.navigate('MyBookings', {
+                    screen: 'Booking',
+                    params: { status: 'all', period: undefined },
+                  })
+                }
+              />
+              <MenuRow
+                icon={<Bell size={18} color="#52765D" />}
+                title="Notifications"
+                onPress={() => navigation.getParent()?.navigate('Notification')}
+              />
+              {!!profile?.rejectionReason && (
+                <Text style={styles.error}>{profile.rejectionReason}</Text>
+              )}
+            </Section>
+            <Pressable
+              accessibilityRole="button"
+              onPress={signOut}
+              style={styles.signOut}
+            >
+              <LogOut size={17} color="#B25C49" />
+              <Text style={styles.signOutLabel}>Sign out</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </View>

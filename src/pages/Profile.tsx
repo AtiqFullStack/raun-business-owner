@@ -13,9 +13,24 @@ import {
 } from 'react-native';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import {
+  Building2,
+  Coins,
+  CreditCard,
+  Gift,
+  Globe,
+  LogOut,
+  Megaphone,
+  QrCode,
+  Users,
+} from 'lucide-react-native';
 import CommonHeader from '../components/CommonHeader';
-import type { AccountStackParamList } from '../routes/TabNavigation';
+import type {
+  AccountStackParamList,
+  MainTabParamList,
+} from '../routes/TabNavigation';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../store/useAuth';
 import { colors } from '../styles/theme';
 
@@ -34,39 +49,6 @@ type IconProps = {
   size?: number;
 };
 
-const PROFILE_MENU: Omit<MenuItem, 'onPress'>[] = [
-  {
-    label: 'Your Orders',
-    icon: <ReceiptIcon />,
-  },
-  {
-    label: 'Address',
-    icon: <LocationIcon />,
-  },
-  {
-    label: 'My Cards',
-    icon: <CardIcon />,
-  },
-  {
-    label: 'About',
-    icon: <InfoIcon />,
-  },
-  {
-    label: 'Privacy Policy',
-    icon: <DocumentIcon />,
-  },
-  {
-    label: 'Settings',
-    icon: <SettingsIcon />,
-  },
-  {
-    label: 'Help & Support',
-    icon: <HelpIcon />,
-  },
-];
-
-
-
 function BusinessProfile() {
   const navigation =
     useNavigation<NativeStackNavigationProp<AccountStackParamList>>();
@@ -75,59 +57,46 @@ function BusinessProfile() {
   const profileDetails = user?.profileDetails;
   const displayName =
     user?.name ||
-    `${profileDetails?.firstName ?? 'Abdul'} ${
-      profileDetails?.lastName ?? 'Hamid'
+    `${profileDetails?.firstName ?? 'Business'} ${
+      profileDetails?.lastName ?? 'Owner'
     }`.trim();
-  const phoneNumber = profileDetails?.phoneNumber || '+673 258 888 888';
+  const phoneNumber =
+    profileDetails?.phoneNumber || user?.email || 'Business Account';
   const profileImage = getImageUrl(profileDetails?.profileImage);
 
-  const menuItems: MenuItem[] = [
-    ...PROFILE_MENU.map(item => ({
-      ...item,
-      onPress: (() => {
-        if (item.label === 'Address') {
-          return () => {
-            navigation.navigate('SelectLocation');
-          };
-        }
-
-        if (item.label === 'My Cards') {
-          return () => {
-            navigation.navigate('MyCards');
-          };
-        }
-
-        return undefined;
-      })(),
-    })),
-    {
-      label: 'Logout',
-      danger: true,
-      icon: <LogoutIcon color={colors.primary} />,
-      onPress: () => {
-        logout();
-        navigation
-          .getParent()
-          ?.getParent()
-          ?.dispatch(
-            CommonActions.reset({
-              index: 0,
-              routes: [{ name: 'login' }],
-            }),
-          );
-      },
-    },
-  ];
+  const handleLogout = () => {
+    logout();
+    navigation
+      .getParent()
+      ?.getParent()
+      ?.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'login' }],
+        }),
+      );
+  };
 
   return (
     <View style={styles.screen}>
       <CommonHeader
+        useSafeAreaTop
         title="Profile"
         bottomPadding={18}
         horizontalPadding={14}
-        topPadding={14}
+        topPadding={12}
         containerStyle={styles.header}
         titleStyle={styles.headerTitle}
+        right={
+          <TouchableOpacity
+            onPress={handleLogout}
+            style={styles.headerLogoutBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Logout"
+          >
+            <LogOut size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        }
       />
 
       <ScrollView
@@ -165,16 +134,133 @@ function BusinessProfile() {
           </View>
         </View>
 
-        <Text style={styles.sectionLabel}>Food Delivery</Text>
+        <Text style={styles.sectionLabel}>Loyalty & Web Portal</Text>
 
-        <View style={styles.menuCard}>
-          {menuItems.map((item, index) => (
+        <View style={[styles.menuCard, { marginBottom: 14 }]}>
+          {[
+            {
+              label: 'Loyalty Hub',
+              icon: <QrCode size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', { screen: 'LoyaltyHub' }),
+            },
+            {
+              label: 'Scan & Verify Customer',
+              icon: <QrCode size={16} color={colors.secondary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', { screen: 'LoyaltyScan' }),
+            },
+            {
+              label: 'Loyalty Programs & Rewards',
+              icon: <Gift size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', {
+                    screen: 'LoyaltyWebPortal',
+                    params: {
+                      path: '/merchant/programs',
+                      title: 'Loyalty Programs',
+                    },
+                  }),
+            },
+            {
+              label: 'Campaigns & Offers',
+              icon: <Megaphone size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', {
+                    screen: 'LoyaltyWebPortal',
+                    params: { path: '/merchant/campaigns', title: 'Campaigns' },
+                  }),
+            },
+            {
+              label: 'Loyalty Customers',
+              icon: <Users size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', { screen: 'LoyaltyCustomers' }),
+            },
+            {
+              label: 'Staff & Branches',
+              icon: <Building2 size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', {
+                    screen: 'LoyaltyWebPortal',
+                    params: { path: '/merchant/staff', title: 'Staff & Roles' },
+                  }),
+            },
+            {
+              label: 'Subscription & Billing',
+              icon: <CreditCard size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', {
+                    screen: 'LoyaltyWebPortal',
+                    params: {
+                      path: '/merchant/subscription',
+                      title: 'Subscription',
+                    },
+                  }),
+            },
+            {
+              label: 'Raun Points Settlement',
+              icon: <Coins size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', {
+                    screen: 'LoyaltyWebPortal',
+                    params: {
+                      path: '/merchant/settlement',
+                      title: 'Raun Points',
+                    },
+                  }),
+            },
+            {
+              label: 'Open Full Web Portal',
+              icon: <Globe size={16} color={colors.primary} />,
+              onPress: () =>
+                navigation
+                  .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                  ?.navigate('Loyalty', {
+                    screen: 'LoyaltyWebPortal',
+                    params: {
+                      path: '/merchant',
+                      title: 'Merchant Web Portal',
+                    },
+                  }),
+            },
+          ].map((item, index, arr) => (
             <MenuRow
               key={item.label}
               item={item}
-              isLast={index === menuItems.length - 1}
+              isLast={index === arr.length - 1}
             />
           ))}
+        </View>
+
+        <Text style={styles.sectionLabel}>Account</Text>
+
+        <View style={styles.menuCard}>
+          <MenuRow
+            item={{
+              label: 'Logout',
+              danger: true,
+              icon: <LogoutIcon color={colors.primary} />,
+              onPress: handleLogout,
+            }}
+            isLast
+          />
         </View>
       </ScrollView>
     </View>
@@ -222,137 +308,6 @@ function IconFrame({
   style?: StyleProp<ViewStyle>;
 }) {
   return <View style={[styles.iconFrame, style]}>{children}</View>;
-}
-
-function ReceiptIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M7 3h10v18l-2-1.2L13 21l-2-1.2L9 21l-2-1.2V3Z"
-          stroke={color}
-          strokeLinejoin="round"
-          strokeWidth={1.7}
-        />
-        <Path
-          d="M9.5 8h5M9.5 12h5M9.5 16h3"
-          stroke={color}
-          strokeLinecap="round"
-          strokeWidth={1.7}
-        />
-      </Svg>
-    </IconFrame>
-  );
-}
-
-function LocationIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M12 21s6-5.2 6-11a6 6 0 0 0-12 0c0 5.8 6 11 6 11Z"
-          stroke={color}
-          strokeLinejoin="round"
-          strokeWidth={1.7}
-        />
-        <Circle cx={12} cy={10} r={2.2} stroke={color} strokeWidth={1.7} />
-      </Svg>
-    </IconFrame>
-  );
-}
-
-function CardIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Rect
-          height={12}
-          rx={2}
-          stroke={color}
-          strokeWidth={1.7}
-          width={18}
-          x={3}
-          y={6}
-        />
-        <Path d="M3 10h18M7 15h4" stroke={color} strokeWidth={1.7} />
-      </Svg>
-    </IconFrame>
-  );
-}
-
-function InfoIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Circle cx={12} cy={12} r={8} stroke={color} strokeWidth={1.7} />
-        <Path
-          d="M12 11v5M12 8h.01"
-          stroke={color}
-          strokeLinecap="round"
-          strokeWidth={1.9}
-        />
-      </Svg>
-    </IconFrame>
-  );
-}
-
-function DocumentIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M7 3h7l4 4v14H7V3Z"
-          stroke={color}
-          strokeLinejoin="round"
-          strokeWidth={1.7}
-        />
-        <Path
-          d="M14 3v5h4M9.5 12h5M9.5 16h5"
-          stroke={color}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.7}
-        />
-      </Svg>
-    </IconFrame>
-  );
-}
-
-function SettingsIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"
-          stroke={color}
-          strokeWidth={1.7}
-        />
-        <Path
-          d="m19 13 .2-1-.2-1 1.5-1.2-1.6-2.8-1.9.8a7.7 7.7 0 0 0-1.7-1L15 4.7h-3.2l-.3 2.1c-.6.2-1.2.6-1.7 1L8 7 6.4 9.8 8 11l-.2 1 .2 1-1.6 1.2L8 17l1.8-.8c.5.4 1.1.7 1.7 1l.3 2.1H15l.3-2.1c.6-.2 1.2-.6 1.7-1l1.9.8 1.6-2.8L19 13Z"
-          stroke={color}
-          strokeLinejoin="round"
-          strokeWidth={1.45}
-        />
-      </Svg>
-    </IconFrame>
-  );
-}
-
-function HelpIcon({ color = colors.secondary, size = 18 }: IconProps) {
-  return (
-    <IconFrame>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Circle cx={12} cy={12} r={8} stroke={color} strokeWidth={1.7} />
-        <Path
-          d="M9.8 9.5A2.4 2.4 0 0 1 12.2 8c1.4 0 2.5.9 2.5 2.2 0 1.7-1.7 2-2.4 3.1-.2.3-.3.7-.3 1.2M12 17h.01"
-          stroke={color}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.7}
-        />
-      </Svg>
-    </IconFrame>
-  );
 }
 
 function LogoutIcon({ color = colors.primary, size = 18 }: IconProps) {
@@ -405,6 +360,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     lineHeight: 20,
+  },
+  headerLogoutBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   scrollContent: {
     paddingBottom: 120,

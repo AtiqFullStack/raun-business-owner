@@ -3,6 +3,7 @@ import axios, { AxiosError, AxiosRequestConfig, Method } from 'axios';
 import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../store/useAuth';
 import { useServiceStore } from '../store/useService';
+import { useToast } from '../store/useToast';
 import { API_BASE_URL } from '../var/config';
 
 type ApiResponse<T = any> = {
@@ -186,6 +187,18 @@ const useAxios = ({
         }
 
         const apiError = normalizeApiError(err);
+        if (token && apiError.status === 401) {
+          useAuth.getState?.()?.logout?.();
+          useToast
+            .getState?.()
+            ?.showToast?.('Session expired. Please sign in again.', 'error');
+          try {
+            const nav = require('../navigation/navigationRef');
+            nav.resetTo?.('login');
+          } catch {
+            // Navigation ref unavailable in isolated unit tests.
+          }
+        }
         setError(apiError);
         throw apiError;
       } finally {

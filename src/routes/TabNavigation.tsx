@@ -3,7 +3,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { HomeSvg, OrderSvg, ProfileSvg, BellSvg } from '../assets/svg';
+import { QrCode } from 'lucide-react-native';
 import { colors } from '../styles/theme';
+import { useAuth } from '../store/useAuth';
 import OwnerNotifications from '../pages/OwnerNotifications';
 import BookingScreen from '../pages/BookingScreen';
 import BookingDetailsScreen from '../pages/BookingDetailsScreen';
@@ -12,12 +14,23 @@ import EditProfile from '../pages/EditProfile';
 import MyCards from '../pages/MyCards';
 import SelectLocation from '../pages/SelectLocation';
 import HomeScreen from '../pages/HomeScreen';
+import LoyaltyHub from '../pages/loyalty/LoyaltyHub';
+import LoyaltyScan from '../pages/loyalty/LoyaltyScan';
+import LoyaltyCustomers from '../pages/loyalty/LoyaltyCustomers';
+import LoyaltyWebPortal from '../pages/loyalty/LoyaltyWebPortal';
 
 export type MainTabParamList = {
   Home: undefined;
   MyBookings: NavigatorScreenParams<BookingStackParamList> | undefined;
+  Loyalty: NavigatorScreenParams<LoyaltyStackParamList> | undefined;
   Notification: undefined;
   Account: undefined;
+};
+export type LoyaltyStackParamList = {
+  LoyaltyHub: undefined;
+  LoyaltyScan: { initialCode?: string } | undefined;
+  LoyaltyCustomers: undefined;
+  LoyaltyWebPortal: { path?: string; title?: string } | undefined;
 };
 export type BookingStackParamList = {
   Booking:
@@ -39,6 +52,7 @@ export type AccountStackParamList = {
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const BookingStack = createNativeStackNavigator<BookingStackParamList>();
+const LoyaltyStack = createNativeStackNavigator<LoyaltyStackParamList>();
 const AccountStack = createNativeStackNavigator<AccountStackParamList>();
 
 function TabLabel({
@@ -69,6 +83,22 @@ function BookingTab() {
     </BookingStack.Navigator>
   );
 }
+function LoyaltyTab() {
+  return (
+    <LoyaltyStack.Navigator screenOptions={{ headerShown: false }}>
+      <LoyaltyStack.Screen name="LoyaltyHub" component={LoyaltyHub} />
+      <LoyaltyStack.Screen name="LoyaltyScan" component={LoyaltyScan} />
+      <LoyaltyStack.Screen
+        name="LoyaltyCustomers"
+        component={LoyaltyCustomers}
+      />
+      <LoyaltyStack.Screen
+        name="LoyaltyWebPortal"
+        component={LoyaltyWebPortal}
+      />
+    </LoyaltyStack.Navigator>
+  );
+}
 function AccountTab() {
   return (
     <AccountStack.Navigator screenOptions={{ headerShown: false }}>
@@ -81,6 +111,9 @@ function AccountTab() {
 }
 
 export default function MainStack() {
+  const ownerType = useAuth(state => state.ownerType);
+  const isServiceProvider = ownerType === 'SERVICE_PROVIDER';
+
   return (
     <Tab.Navigator
       initialRouteName="Home"
@@ -103,17 +136,31 @@ export default function MainStack() {
           tabBarIcon: ({ color }) => <HomeSvg color={color} />,
         }}
       />
-      <Tab.Screen
-        name="MyBookings"
-        component={BookingTab}
-        options={{
-          title: 'My Bookings',
-          tabBarLabel: ({ focused, color }) => (
-            <TabLabel label="My Bookings" focused={focused} color={color} />
-          ),
-          tabBarIcon: ({ color }) => <OrderSvg color={color} />,
-        }}
-      />
+      {isServiceProvider ? (
+        <Tab.Screen
+          name="MyBookings"
+          component={BookingTab}
+          options={{
+            title: 'My Bookings',
+            tabBarLabel: ({ focused, color }) => (
+              <TabLabel label="My Bookings" focused={focused} color={color} />
+            ),
+            tabBarIcon: ({ color }) => <OrderSvg color={color} />,
+          }}
+        />
+      ) : (
+        <Tab.Screen
+          name="Loyalty"
+          component={LoyaltyTab}
+          options={{
+            title: 'Loyalty',
+            tabBarLabel: ({ focused, color }) => (
+              <TabLabel label="Loyalty" focused={focused} color={color} />
+            ),
+            tabBarIcon: ({ color }) => <QrCode size={22} color={color} />,
+          }}
+        />
+      )}
       <Tab.Screen
         name="Notification"
         component={OwnerNotifications}

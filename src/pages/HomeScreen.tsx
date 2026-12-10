@@ -1,6 +1,8 @@
 import DemandDashboard from './DemandDashboard';
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -8,83 +10,198 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Bell, LogOut, Menu } from 'lucide-react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import {
+  Bell,
+  CreditCard,
+  Gift,
+  Globe,
+  LogOut,
+  Megaphone,
+  Menu,
+  QrCode,
+  ScanLine,
+  UserCog,
+  Users,
+} from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resetTo } from '../navigation/navigationRef';
 import { useAuth } from '../store/useAuth';
+import { useLoyaltyAuth } from '../store/useLoyaltyAuth';
+import {
+  fetchMerchantSummary,
+  isLoyaltyUnauthorized,
+  type MerchantSummaryResponse,
+} from '../services/loyaltyService';
+import type { MainTabParamList } from '../routes/TabNavigation';
 import { colors } from '../styles/theme';
 import Logo from '../assets/svg/Logo.svg';
 
-const STATS = [
-  { label: "Today's\nOrder", value: '24', change: '↑ 20%' },
-  { label: 'Pending\nOrders', value: '6', change: '↑ 10%' },
-  { label: 'Revenue\nToday', value: 'B$ 5.50', change: '↑ 18%' },
-];
+function OptionalIcon({
+  Icon,
+  size,
+  color,
+}: {
+  Icon?: React.ComponentType<{
+    size?: number;
+    color?: string;
+    strokeWidth?: number;
+  }>;
+  size: number;
+  color: string;
+}) {
+  return typeof Icon === 'function' ? <Icon size={size} color={color} /> : null;
+}
 
-const ORDERS = [
-  {
-    id: '#ORD1236',
-    customer: 'Sara Ali',
-    details: '5 Items . B$ 120',
-    time: '2 Min ago',
-    initials: 'SA',
-    tint: '#E7D1DF',
-  },
-  {
-    id: '#ORD1236',
-    customer: 'Sara Ali',
-    details: '5 Items . B$ 120',
-    time: '2 Min ago',
-    initials: 'SA',
-    tint: '#FFF0C9',
-  },
-  {
-    id: '#ORD1236',
-    customer: 'Sara Ali',
-    details: '5 Items . B$ 120',
-    time: '2 Min ago',
-    initials: 'SA',
-    tint: '#D6E5E8',
-  },
-  {
-    id: '#ORD1236',
-    customer: 'Sara Ali',
-    details: '5 Items . B$ 120',
-    time: '2 Min ago',
-    initials: 'SA',
-    tint: '#ECD8E5',
-  },
-];
+function formatTxDelta(
+  t: MerchantSummaryResponse['recentTransactions'][number],
+) {
+  const parts: string[] = [];
+  if (t.pointsDelta) {
+    parts.push(`${t.pointsDelta > 0 ? '+' : ''}${t.pointsDelta} pts`);
+  }
+  if (t.stampsDelta) {
+    parts.push(`${t.stampsDelta > 0 ? '+' : ''}${t.stampsDelta} stamps`);
+  }
+  if (t.visitsDelta) {
+    parts.push(`${t.visitsDelta > 0 ? '+' : ''}${t.visitsDelta} visits`);
+  }
+  if (t.cashbackDeltaCents) {
+    parts.push(`B$ ${(t.cashbackDeltaCents / 100).toFixed(2)}`);
+  }
+  return parts.join(', ') || t.type;
+}
 
-const BOOKINGS = [
-  {
-    title: 'Haircut - Sara Ali',
-    time: 'Today . 10:30 AM',
-    initials: 'SA',
-    tint: '#E7D1DF',
-  },
-  {
-    title: 'Haircut - Sara Ali',
-    time: 'Today . 10:30 AM',
-    initials: 'SA',
-    tint: '#FFF0C9',
-  },
-  {
-    title: 'Haircut - Sara Ali',
-    time: 'Today . 10:30 AM',
-    initials: 'SA',
-    tint: '#D6E5E8',
-  },
-];
+function getInitials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'CU';
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+}
+
+const AVATAR_TINTS = ['#E7D1DF', '#FFF0C9', '#D6E5E8', '#DDF3F0'];
 
 function BusinessHomeScreen() {
   const insets = useSafeAreaInsets();
+  const navigation =
+    useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const logout = useAuth(state => state.logout);
+  const userName = useAuth(state => state.user?.name);
+  const loyaltyToken = useLoyaltyAuth(state => state.loyaltyToken);
+  const clearLoyaltySession = useLoyaltyAuth(
+    state => state.clearLoyaltySession,
+  );
+  const [loyaltySummary, setLoyaltySummary] =
+    useState<MerchantSummaryResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadSummary = useCallback(
+    async (isRefresh = false) => {
+      if (!loyaltyToken) {
+        setLoyaltySummary(null);
+        return;
+      }
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetchMerchantSummary();
+        setLoyaltySummary(res);
+      } catch (err) {
+        if (isLoyaltyUnauthorized(err)) {
+          clearLoyaltySession();
+          setLoyaltySummary(null);
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [loyaltyToken, clearLoyaltySession],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      loadSummary(Boolean(loyaltySummary));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loyaltyToken]),
+  );
 
   const handleLogout = () => {
     logout();
     resetTo('login');
   };
+
+  const stats = [
+    {
+      label: 'Total\nMembers',
+      value: loyaltySummary ? String(loyaltySummary.stats.totalMembers) : '--',
+      hint: loyaltySummary
+        ? `${loyaltySummary.stats.activeMembers} active (30d)`
+        : 'Not connected',
+      accent: false,
+    },
+    {
+      label: 'Points\nIssued',
+      value: loyaltySummary ? String(loyaltySummary.stats.pointsIssued) : '--',
+      hint: loyaltySummary
+        ? `${loyaltySummary.stats.stampsIssued} stamps`
+        : '30 days',
+      accent: true,
+    },
+    {
+      label: 'Rewards\nRedeemed',
+      value: loyaltySummary
+        ? String(loyaltySummary.stats.rewardsRedeemed)
+        : '--',
+      hint: loyaltySummary
+        ? `${loyaltySummary.stats.activePrograms} program(s)`
+        : '30 days',
+      accent: false,
+    },
+  ];
+
+  const shortcuts = [
+    {
+      label: 'Programs',
+      Icon: Gift,
+      onPress: () =>
+        navigation.navigate('Loyalty', {
+          screen: 'LoyaltyWebPortal',
+          params: { path: '/merchant/programs', title: 'Loyalty Programs' },
+        }),
+    },
+    {
+      label: 'Campaigns',
+      Icon: Megaphone,
+      onPress: () =>
+        navigation.navigate('Loyalty', {
+          screen: 'LoyaltyWebPortal',
+          params: { path: '/merchant/campaigns', title: 'Campaigns' },
+        }),
+    },
+    {
+      label: 'Staff',
+      Icon: UserCog,
+      onPress: () =>
+        navigation.navigate('Loyalty', {
+          screen: 'LoyaltyWebPortal',
+          params: { path: '/merchant/staff', title: 'Staff & Roles' },
+        }),
+    },
+    {
+      label: 'Billing',
+      Icon: CreditCard,
+      onPress: () =>
+        navigation.navigate('Loyalty', {
+          screen: 'LoyaltyWebPortal',
+          params: { path: '/merchant/subscription', title: 'Subscription' },
+        }),
+    },
+  ];
+
+  const recentTxs = loyaltySummary?.recentTransactions ?? [];
 
   return (
     <View style={styles.screen}>
@@ -95,7 +212,10 @@ function BusinessHomeScreen() {
           <TouchableOpacity
             style={styles.iconButton}
             activeOpacity={0.7}
-            accessibilityLabel="Open menu"
+            accessibilityLabel="Open loyalty hub"
+            onPress={() =>
+              navigation.navigate('Loyalty', { screen: 'LoyaltyHub' })
+            }
           >
             <Menu size={22} color="#FFFFFF" strokeWidth={1.8} />
           </TouchableOpacity>
@@ -118,6 +238,7 @@ function BusinessHomeScreen() {
               style={styles.iconButton}
               activeOpacity={0.7}
               accessibilityLabel="Notifications"
+              onPress={() => navigation.navigate('Notification')}
             >
               <Bell size={18} color="#FFFFFF" strokeWidth={1.8} />
               <View style={styles.notificationDot} />
@@ -127,10 +248,15 @@ function BusinessHomeScreen() {
 
         <View style={styles.greeting}>
           <Text style={styles.greetingText}>
-            Hello, <Text style={styles.greetingName}>Ahemed</Text>
+            Hello,{' '}
+            <Text style={styles.greetingName}>
+              {userName?.split(' ')[0] || 'Owner'}
+            </Text>
           </Text>
           <Text style={styles.greetingSubtitle}>
-            Here’s what’s happening today
+            {loyaltySummary
+              ? `${loyaltySummary.merchant.name} · ${loyaltySummary.subscription.state}`
+              : 'Manage your business & Raun Digital Loyalty'}
           </Text>
         </View>
       </View>
@@ -139,65 +265,149 @@ function BusinessHomeScreen() {
         style={styles.scrollView}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, 14) + 14 },
+          { paddingBottom: Math.max(insets.bottom, 14) + 92 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadSummary(true)}
+            tintColor={colors.primary}
+          />
+        }
       >
         <View style={styles.statsRow}>
-          {STATS.map((stat, index) => (
+          {stats.map(stat => (
             <View key={stat.label} style={styles.statCard}>
               <Text style={styles.statLabel}>{stat.label}</Text>
               <Text style={styles.statValue}>{stat.value}</Text>
               <Text
-                style={[
-                  styles.statChange,
-                  index === 1 && styles.statChangeOrange,
-                ]}
+                style={[styles.statHint, stat.accent && styles.statHintAccent]}
+                numberOfLines={1}
               >
-                {stat.change}
+                {stat.hint}
               </Text>
             </View>
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>New Orders</Text>
-        <View style={styles.listCard}>
-          {ORDERS.map((order, index) => (
-            <View
-              key={`${order.id}-${index}`}
-              style={[
-                styles.listRow,
-                index === ORDERS.length - 1 && styles.lastRow,
-              ]}
-            >
-              <Avatar initials={order.initials} tint={order.tint} />
-              <View style={styles.rowInfo}>
-                <Text style={styles.primaryText}>{order.id}</Text>
-                <Text style={styles.secondaryText}>{order.customer}</Text>
-                <Text style={styles.secondaryText}>{order.details}</Text>
-              </View>
-              <Text style={styles.timeText}>{order.time}</Text>
+        <View style={styles.loyaltyCard}>
+          <View style={styles.loyaltyCardTop}>
+            <View style={styles.loyaltyIconWrap}>
+              <OptionalIcon Icon={QrCode} size={18} color={colors.primary} />
             </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.loyaltyTitle}>
+                {loyaltySummary
+                  ? `${loyaltySummary.merchant.name} · Loyalty`
+                  : 'Raun Digital Loyalty'}
+              </Text>
+              <Text style={styles.loyaltySub}>
+                {loyaltySummary
+                  ? `${loyaltySummary.stats.newMembers} new members this month · ${loyaltySummary.role}`
+                  : 'Connect your loyalty account to scan QRs, award points & manage campaigns.'}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.loyaltyBtnRow}>
+            <TouchableOpacity
+              style={styles.loyaltyPrimaryBtn}
+              onPress={() =>
+                navigation.navigate('Loyalty', {
+                  screen: loyaltySummary ? 'LoyaltyScan' : 'LoyaltyHub',
+                })
+              }
+            >
+              <OptionalIcon Icon={ScanLine} size={14} color="#FFFFFF" />
+              <Text style={styles.loyaltyPrimaryText}>
+                {loyaltySummary ? 'Scan & Verify' : 'Connect Loyalty'}
+              </Text>
+            </TouchableOpacity>
+            {loyaltySummary ? (
+              <TouchableOpacity
+                style={styles.loyaltyOutlineBtn}
+                onPress={() =>
+                  navigation.navigate('Loyalty', { screen: 'LoyaltyCustomers' })
+                }
+              >
+                <OptionalIcon Icon={Users} size={14} color={colors.primary} />
+                <Text style={styles.loyaltyOutlineText}>Customers</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={styles.loyaltyOutlineBtn}
+              onPress={() =>
+                navigation.navigate('Loyalty', {
+                  screen: 'LoyaltyWebPortal',
+                  params: { path: '/merchant', title: 'Merchant Web Portal' },
+                })
+              }
+            >
+              <OptionalIcon Icon={Globe} size={14} color={colors.primary} />
+              <Text style={styles.loyaltyOutlineText}>Portal</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <View style={styles.shortcutRow}>
+          {shortcuts.map(({ label, Icon, onPress }) => (
+            <TouchableOpacity
+              key={label}
+              style={styles.shortcutCard}
+              activeOpacity={0.8}
+              onPress={onPress}
+            >
+              <View style={styles.shortcutIcon}>
+                <OptionalIcon Icon={Icon} size={18} color={colors.primary} />
+              </View>
+              <Text style={styles.shortcutLabel}>{label}</Text>
+            </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Upcoming Bookings</Text>
+        <Text style={styles.sectionTitle}>Recent Loyalty Activity</Text>
         <View style={styles.listCard}>
-          {BOOKINGS.map((booking, index) => (
-            <View
-              key={`${booking.title}-${index}`}
-              style={[
-                styles.bookingRow,
-                index === BOOKINGS.length - 1 && styles.lastRow,
-              ]}
-            >
-              <Avatar initials={booking.initials} tint={booking.tint} />
-              <View style={styles.rowInfo}>
-                <Text style={styles.bookingTitle}>{booking.title}</Text>
-                <Text style={styles.bookingTime}>{booking.time}</Text>
-              </View>
+          {loading && !loyaltySummary ? (
+            <View style={styles.emptyBox}>
+              <ActivityIndicator size="small" color={colors.primary} />
             </View>
-          ))}
+          ) : recentTxs.length > 0 ? (
+            recentTxs.slice(0, 8).map((tx, index, arr) => (
+              <View
+                key={tx.id}
+                style={[
+                  styles.listRow,
+                  index === arr.length - 1 && styles.lastRow,
+                ]}
+              >
+                <Avatar
+                  initials={getInitials(tx.customerName)}
+                  tint={AVATAR_TINTS[index % AVATAR_TINTS.length]!}
+                />
+                <View style={styles.rowInfo}>
+                  <Text style={styles.primaryText}>{tx.customerName}</Text>
+                  <Text style={styles.secondaryText}>
+                    {tx.programName} · {formatTxDelta(tx)}
+                    {tx.rewardName ? ` · ${tx.rewardName}` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.timeText}>
+                  {tx.reversed
+                    ? 'Reversed'
+                    : new Date(tx.createdAt).toLocaleDateString()}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>
+                {loyaltySummary
+                  ? 'No loyalty transactions yet. Scan a customer QR to get started.'
+                  : 'Connect your loyalty account above to view live customer activity.'}
+              </Text>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -207,15 +417,13 @@ function BusinessHomeScreen() {
 function Avatar({ initials, tint }: { initials: string; tint: string }) {
   return (
     <View style={[styles.avatar, { backgroundColor: tint }]}>
-      <View style={styles.avatarHead} />
-      <View style={styles.avatarBody} />
       <Text style={styles.avatarInitials}>{initials}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#E9E9E9' },
+  screen: { flex: 1, backgroundColor: colors.surfaceMuted },
   hero: {
     height: 151,
     paddingHorizontal: 14,
@@ -268,108 +476,159 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   scrollView: { flex: 1, marginTop: -38 },
-  content: { paddingHorizontal: 10 },
-  statsRow: { flexDirection: 'row', gap: 9, marginBottom: 18 },
+  content: { paddingHorizontal: 12 },
+  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   statCard: {
     flex: 1,
     minHeight: 78,
-    borderRadius: 4,
+    borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 9,
     backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  statLabel: { minHeight: 24, color: '#777777', fontSize: 10, lineHeight: 12 },
+  statLabel: {
+    minHeight: 24,
+    color: colors.textMuted,
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '600',
+  },
   statValue: {
     marginTop: 2,
-    color: '#181818',
+    color: colors.text,
     fontSize: 17,
     lineHeight: 20,
     fontWeight: '800',
   },
-  statChange: { marginTop: 2, color: '#0DBB69', fontSize: 9, lineHeight: 12 },
-  statChangeOrange: { color: colors.secondary },
+  statHint: { marginTop: 2, color: colors.success, fontSize: 9, lineHeight: 12 },
+  statHintAccent: { color: colors.secondary },
   sectionTitle: {
     marginBottom: 8,
-    color: '#151515',
-    fontSize: 10,
-    lineHeight: 13,
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '800',
   },
+  loyaltyCard: {
+    marginBottom: 16,
+    borderRadius: 12,
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  loyaltyCardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  loyaltyIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.secondaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loyaltyTitle: { fontSize: 13, fontWeight: '800', color: colors.text },
+  loyaltySub: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+  loyaltyBtnRow: { flexDirection: 'row', gap: 8 },
+  loyaltyPrimaryBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  loyaltyPrimaryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  loyaltyOutlineBtn: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  loyaltyOutlineText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  shortcutRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  shortcutCard: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  shortcutIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.secondaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shortcutLabel: { fontSize: 11, fontWeight: '700', color: colors.text },
   listCard: {
     overflow: 'hidden',
     marginBottom: 18,
-    borderRadius: 4,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   listRow: {
-    minHeight: 68,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#D8D8D8',
-  },
-  bookingRow: {
-    minHeight: 68,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#D8D8D8',
+    borderBottomColor: colors.divider,
   },
   lastRow: { borderBottomWidth: 0 },
   avatar: {
-    width: 43,
-    height: 43,
+    width: 38,
+    height: 38,
     marginRight: 10,
-    borderRadius: 4,
-    overflow: 'hidden',
+    borderRadius: 19,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  avatarHead: {
-    position: 'absolute',
-    top: 7,
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    backgroundColor: '#876C64',
-  },
-  avatarBody: {
-    position: 'absolute',
-    bottom: -7,
-    width: 32,
-    height: 28,
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-    backgroundColor: '#5F4B50',
+    justifyContent: 'center',
   },
   avatarInitials: {
-    zIndex: 1,
-    paddingBottom: 3,
-    color: '#FFFFFF',
-    fontSize: 8,
-    fontWeight: '700',
-  },
-  rowInfo: { flex: 1, alignSelf: 'center' },
-  primaryText: {
-    color: '#161616',
-    fontSize: 10,
-    lineHeight: 13,
+    color: colors.primary,
+    fontSize: 12,
     fontWeight: '800',
   },
-  secondaryText: { color: '#383838', fontSize: 9, lineHeight: 13 },
-  timeText: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    color: '#767676',
-    fontSize: 9,
-    lineHeight: 12,
+  rowInfo: { flex: 1, alignSelf: 'center', gap: 2 },
+  primaryText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
   },
-  bookingTitle: { color: '#303030', fontSize: 9, lineHeight: 14 },
-  bookingTime: { color: '#303030', fontSize: 9, lineHeight: 14 },
+  secondaryText: { color: colors.textMuted, fontSize: 11 },
+  timeText: {
+    color: colors.textMuted,
+    fontSize: 10,
+    marginLeft: 8,
+  },
+  emptyBox: {
+    padding: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 17,
+  },
 });
 
 export default function HomeScreen() {

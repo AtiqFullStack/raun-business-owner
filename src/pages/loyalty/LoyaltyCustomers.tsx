@@ -1,0 +1,243 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { ArrowLeft, Search, UserCheck } from 'lucide-react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import CommonHeader from '../../components/CommonHeader';
+import {
+  extractLoyaltyError,
+  fetchMerchantCustomers,
+  isLoyaltyUnauthorized,
+  type MerchantCustomerItem,
+} from '../../services/loyaltyService';
+import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
+import { useToast } from '../../store/useToast';
+import { colors } from '../../styles/theme';
+import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
+
+type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyCustomers'>;
+
+function formatBalance(item: MerchantCustomerItem): string {
+  switch (item.programType) {
+    case 'STAMP':
+      return `${item.stamps} stamps`;
+    case 'BUY_X_GET_Y':
+      return `${item.stamps} ${item.itemLabel || 'items'}`;
+    case 'VISIT':
+      return `${item.visits} visits`;
+    case 'SPEND':
+      return `B$ ${(item.spendProgressCents / 100).toFixed(2)}`;
+    case 'CASHBACK':
+      return `B$ ${(item.cashbackBalanceCents / 100).toFixed(2)} cashback`;
+    default:
+      return `${item.points} pts`;
+  }
+}
+
+export default function LoyaltyCustomers({ navigation }: Props) {
+  const showToast = useToast(s => s.showToast);
+  const clearLoyaltySession = useLoyaltyAuth(s => s.clearLoyaltySession);
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<MerchantCustomerItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (q: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const list = await fetchMerchantCustomers(q);
+        setItems(list);
+      } catch (err) {
+        if (isLoyaltyUnauthorized(err)) {
+          clearLoyaltySession();
+          showToast('Loyalty session expired. Please reconnect.', 'error');
+          navigation.navigate('LoyaltyHub');
+          return;
+        }
+        setError(extractLoyaltyError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [clearLoyaltySession, showToast, navigation],
+  );
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      load(query.trim());
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, load]);
+
+  return (
+    <View style={styles.screen}>
+      <CommonHeader
+        useSafeAreaTop
+        title="Loyalty Customers"
+        subtitle="Search by name, phone, or member code"
+        left={
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.headerBtn}
+            accessibilityLabel="Back"
+          >
+            <ArrowLeft size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        }
+      />
+
+      <View style={styles.searchWrap}>
+        <Search size={16} color={colors.textMuted} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search customer or member code..."
+          placeholderTextColor={colors.placeholder}
+          value={query}
+          onChangeText={setQuery}
+          autoCapitalize="none"
+        />
+      </View>
+
+      {error ? (
+        <View style={styles.center}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={styles.card}
+              activeOpacity={0.8}
+              onPress={() =>
+                navigation.navigate('LoyaltyScan', {
+                  initialCode: item.memberCode,
+                })
+              }
+            >
+              <View style={styles.cardTop}>
+                <View style={styles.avatar}>
+                  <UserCheck size={16} color={colors.primary} />
+                </View>
+                <View style={styles.cardInfo}>
+                  <Text style={styles.name}>{item.customerName}</Text>
+                  <Text style={styles.meta}>
+                    {item.phone} · Code: {item.memberCode}
+                  </Text>
+                </View>
+                <View style={styles.balBadge}>
+                  <Text style={styles.balText}>{formatBalance(item)}</Text>
+                </View>
+              </View>
+              <View style={styles.cardFooter}>
+                <Text style={styles.progName}>{item.programName}</Text>
+                {item.tierName ? (
+                  <Text style={styles.tierPill}>{item.tierName}</Text>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <View style={styles.center}>
+              <Text style={styles.emptyText}>No loyalty members found.</Text>
+            </View>
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.surfaceMuted },
+  headerBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    margin: 14,
+    paddingHorizontal: 12,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  searchInput: { flex: 1, color: colors.text, fontSize: 14 },
+  list: { paddingHorizontal: 14, paddingBottom: 110, gap: 10 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.secondaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardInfo: { flex: 1 },
+  name: { fontSize: 14, fontWeight: '700', color: colors.text },
+  meta: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+  balBadge: {
+    backgroundColor: colors.successSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  balText: { fontSize: 11, fontWeight: '700', color: colors.success },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  progName: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
+  tierPill: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  errorText: { color: colors.error, fontSize: 13, textAlign: 'center' },
+  emptyText: { color: colors.textMuted, fontSize: 13 },
+});
