@@ -39,8 +39,11 @@ import {
 import { useAuth } from '../store/useAuth';
 import { resetTo } from '../navigation/navigationRef';
 import getImageUrl from '../utils/urlConvertor';
+import { useT } from '../i18n';
+import { LanguageRow } from '../components/LanguageSwitcher';
 
 export default function ProviderProfile() {
+  const { t } = useT();
   const navigation =
     useNavigation<NativeStackNavigationProp<AccountStackParamList>>();
   const savedUser = useAuth(state => state.user);
@@ -68,23 +71,19 @@ export default function ProviderProfile() {
   const money = (amount: number | null) =>
     typeof amount === 'number' && Number.isFinite(amount)
       ? formatMoney(amount, profile?.currency)
-      : 'Not set';
+      : t('common.notSet');
   const signOut = () =>
-    Alert.alert(
-      'Sign out?',
-      'You can sign in again to manage your service bookings.',
-      [
-        { text: 'Stay signed in', style: 'cancel' },
-        {
-          text: 'Sign out',
-          style: 'destructive',
-          onPress: () => {
-            useAuth.getState().logout();
-            resetTo('login');
-          },
+    Alert.alert(t('profile.signOutTitle'), t('profile.signOutMsg'), [
+      { text: t('profile.staySignedIn'), style: 'cancel' },
+      {
+        text: t('common.signOut'),
+        style: 'destructive',
+        onPress: () => {
+          useAuth.getState().logout();
+          resetTo('login');
         },
-      ],
-    );
+      },
+    ]);
   return (
     <KeyboardWrapper dismissOnTap={false}>
       <View style={styles.screen}>
@@ -92,16 +91,16 @@ export default function ProviderProfile() {
           <View style={styles.header}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Go to home"
+              accessibilityLabel={t('tabs.home')}
               style={styles.headerButton}
               onPress={() => navigation.getParent()?.navigate('Home')}
             >
               <ArrowLeft size={20} color="#FFFFFF" />
             </Pressable>
-            <Text style={styles.headerTitle}>My profile</Text>
+            <Text style={styles.headerTitle}>{t('profile.myProfile')}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open notifications"
+              accessibilityLabel={t('profile.notifications')}
               style={styles.headerButton}
               onPress={() => navigation.getParent()?.navigate('Notification')}
             >
@@ -135,7 +134,7 @@ export default function ProviderProfile() {
                   onPress={refresh}
                   style={styles.retry}
                 >
-                  <Text style={styles.link}>Retry</Text>
+                  <Text style={styles.link}>{t('common.retry')}</Text>
                 </Pressable>
               </View>
             )}
@@ -165,17 +164,19 @@ export default function ProviderProfile() {
                         styles.pendingVerificationText,
                       ]}
                     >
-                      Saved account
+                      {t('profile.savedAccount')}
                     </Text>
                   </View>
                 </View>
                 <Text style={styles.name}>{name}</Text>
-                <Text style={styles.profession}>Service Provider</Text>
+                <Text style={styles.profession}>
+                  {t('profile.serviceProvider')}
+                </Text>
                 <View style={styles.identityFooter}>
                   <View style={styles.accountType}>
                     <Wrench size={12} color="#6A8172" />
                     <Text style={styles.accountTypeLabel}>
-                      Service Provider
+                      {t('profile.serviceProvider')}
                     </Text>
                   </View>
                   <Pressable
@@ -184,7 +185,9 @@ export default function ProviderProfile() {
                     style={styles.editButton}
                   >
                     <Pencil size={13} color="#164C48" />
-                    <Text style={styles.editLabel}>Edit profile</Text>
+                    <Text style={styles.editLabel}>
+                      {t('profile.editProfile')}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -224,10 +227,10 @@ export default function ProviderProfile() {
                           ]}
                         >
                           {approved
-                            ? 'Approved'
+                            ? t('common.approved')
                             : profile.verificationStatus === 'REJECTED'
-                            ? 'Needs attention'
-                            : 'Under review'}
+                            ? t('common.needsAttention')
+                            : t('common.underReview')}
                         </Text>
                       </View>
                     </View>
@@ -235,13 +238,13 @@ export default function ProviderProfile() {
                     <Text style={styles.profession}>
                       {profile.professionalTitle ||
                         profile.serviceType?.name ||
-                        'Service Provider'}
+                        t('profile.serviceProvider')}
                     </Text>
                     <View style={styles.identityFooter}>
                       <View style={styles.accountType}>
                         <Wrench size={12} color="#6A8172" />
                         <Text style={styles.accountTypeLabel}>
-                          Service Provider
+                          {t('profile.serviceProvider')}
                         </Text>
                       </View>
                       <Pressable
@@ -250,18 +253,19 @@ export default function ProviderProfile() {
                         style={styles.editButton}
                       >
                         <Pencil size={13} color="#164C48" />
-                        <Text style={styles.editLabel}>Edit profile</Text>
+                        <Text style={styles.editLabel}>
+                          {t('profile.editProfile')}
+                        </Text>
                       </Pressable>
                     </View>
                   </View>
 
                   <Section
-                    title="About you"
+                    title={t('profile.aboutYou')}
                     icon={<BriefcaseBusiness size={17} color="#52765D" />}
                   >
                     <Text style={styles.bodyText}>
-                      {profile.about ||
-                        'Add a short introduction so customers can get to know your work.'}
+                      {profile.about || t('profile.aboutFallback')}
                     </Text>
                     {!!profile.languages?.length && (
                       <View style={styles.languages}>
@@ -274,44 +278,44 @@ export default function ProviderProfile() {
                     )}
                   </Section>
                   <Section
-                    title="Your service"
+                    title={t('profile.yourService')}
                     icon={<Wrench size={17} color="#52765D" />}
                   >
                     <Info
-                      label="Service type"
+                      label={t('profile.serviceType')}
                       value={
                         profile.serviceType?.name ||
                         profile.professionalTitle ||
-                        'Not set'
+                        t('common.notSet')
                       }
                     />
                     <Info
-                      label="Experience"
+                      label={t('profile.experience')}
                       value={
                         experienceLabels[profile.totalExperienceRange || ''] ||
                         (typeof profile.totalExperience === 'number'
-                          ? `${profile.totalExperience} year${
-                              profile.totalExperience === 1 ? '' : 's'
-                            }`
-                          : 'Not provided')
+                          ? t('profile.years', {
+                              count: profile.totalExperience,
+                            })
+                          : t('profile.notProvided'))
                       }
                     />
                     <Info
-                      label="Availability"
+                      label={t('profile.availability')}
                       value={
                         availabilityLabels[
                           profile.availabilityPreference || ''
-                        ] || 'Not set'
+                        ] || t('common.notSet')
                       }
                     />
                   </Section>
                   {!!profile.availabilitySchedule?.length && (
                     <Section
-                      title="Available hours"
+                      title={t('profile.availableHours')}
                       icon={<Clock3 size={17} color="#52765D" />}
                     >
                       <Info
-                        label="Time zone"
+                        label={t('profile.timeZone')}
                         value={profile.availabilityTimezone || 'UTC'}
                       />
                       {profile.availabilitySchedule.map(day => (
@@ -320,7 +324,7 @@ export default function ProviderProfile() {
                           label={day.day[0] + day.day.slice(1).toLowerCase()}
                           value={
                             day.isClosed
-                              ? 'Unavailable'
+                              ? t('profile.unavailable')
                               : `${day.openTime} – ${day.closeTime}`
                           }
                         />
@@ -328,26 +332,28 @@ export default function ProviderProfile() {
                     </Section>
                   )}
                   <Section
-                    title="Service rates"
+                    title={t('profile.serviceRates')}
                     icon={<Wallet size={17} color="#52765D" />}
                   >
                     <View style={styles.rateHero}>
                       <Text style={styles.rateAmount}>
                         {money(profile.hourlyRate)}
                       </Text>
-                      <Text style={styles.rateUnit}>/ hour</Text>
+                      <Text style={styles.rateUnit}>
+                        {t('profile.perHour')}
+                      </Text>
                     </View>
                     <Info
-                      label="Call-out charge"
+                      label={t('profile.callOutCharge')}
                       value={money(profile.serviceCallCharge)}
                     />
                     <Info
-                      label="Minimum charge"
+                      label={t('profile.minCharge')}
                       value={money(profile.minimumCharge)}
                     />
                   </Section>
                   <Section
-                    title="Working areas"
+                    title={t('profile.workingAreas')}
                     icon={<MapPin size={17} color="#52765D" />}
                   >
                     {profile.workingAreas?.length ? (
@@ -368,20 +374,20 @@ export default function ProviderProfile() {
                             <Text style={styles.itemDescription}>
                               {[area.address, area.pinCode]
                                 .filter(Boolean)
-                                .join(' · ') || 'Service coverage area'}
+                                .join(' · ') || t('profile.serviceCoverage')}
                             </Text>
                           </View>
                         </View>
                       ))
                     ) : (
                       <Text style={styles.bodyText}>
-                        No working areas added.
+                        {t('profile.noWorkingAreas')}
                       </Text>
                     )}
                   </Section>
                   {!!profile.workExperiences?.length && (
                     <Section
-                      title="Work experience"
+                      title={t('profile.workExperience')}
                       icon={<BriefcaseBusiness size={17} color="#52765D" />}
                     >
                       {profile.workExperiences.map((item, index) => (
@@ -401,7 +407,7 @@ export default function ProviderProfile() {
                             <Text style={styles.timelineText}>
                               {year(item.startDate)} –{' '}
                               {item.currentlyWorking
-                                ? 'Present'
+                                ? t('profile.present')
                                 : year(item.endDate)}
                             </Text>
                           </View>
@@ -411,7 +417,7 @@ export default function ProviderProfile() {
                   )}
                   {!!profile.educationCertifications?.length && (
                     <Section
-                      title="Education & certifications"
+                      title={t('profile.education')}
                       icon={<GraduationCap size={17} color="#52765D" />}
                     >
                       {profile.educationCertifications.map((item, index) => (
@@ -438,21 +444,24 @@ export default function ProviderProfile() {
                 </>
               )}
             <Section
-              title="Account"
+              title={t('profile.account')}
               icon={<ShieldCheck size={17} color="#52765D" />}
             >
               {!!savedEmail && (
                 <View style={styles.email}>
                   <Mail size={16} color="#7D9182" />
                   <View style={styles.flex}>
-                    <Text style={styles.smallLabel}>Sign-in email</Text>
+                    <Text style={styles.smallLabel}>
+                      {t('profile.signInEmail')}
+                    </Text>
                     <Text style={styles.emailValue}>{savedEmail}</Text>
                   </View>
                 </View>
               )}
+              <LanguageRow />
               <MenuRow
                 icon={<CalendarDays size={18} color="#52765D" />}
-                title="My bookings"
+                title={t('profile.myBookings')}
                 onPress={() =>
                   navigation.getParent()?.navigate('MyBookings', {
                     screen: 'Booking',
@@ -462,7 +471,7 @@ export default function ProviderProfile() {
               />
               <MenuRow
                 icon={<Bell size={18} color="#52765D" />}
-                title="Notifications"
+                title={t('profile.notifications')}
                 onPress={() => navigation.getParent()?.navigate('Notification')}
               />
               {!!profile?.rejectionReason && (
@@ -475,7 +484,7 @@ export default function ProviderProfile() {
               style={styles.signOut}
             >
               <LogOut size={17} color="#B25C49" />
-              <Text style={styles.signOutLabel}>Sign out</Text>
+              <Text style={styles.signOutLabel}>{t('common.signOut')}</Text>
             </Pressable>
           </View>
         </ScrollView>

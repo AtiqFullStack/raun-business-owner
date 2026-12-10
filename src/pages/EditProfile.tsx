@@ -27,6 +27,7 @@ import BackSvg from '../assets/svg/Code/BackSvg';
 import type { UserProfileDetails } from '../types/auth';
 
 import getImageUrl from '../utils/urlConvertor';
+import { useT } from '../i18n';
 
 type Props = NativeStackScreenProps<AccountStackParamList, 'EditProfile'>;
 
@@ -36,6 +37,7 @@ const maxProfileImageSize = 5 * 1024 * 1024;
 
 
 function BusinessEditProfile({ navigation }: Props) {
+  const { t } = useT();
   const user = useAuth(state => state.user);
   const updateUserProfile = useAuth(state => state.updateUserProfile);
   const showToast = useToast(state => state.showToast);
@@ -93,19 +95,19 @@ function BusinessEditProfile({ navigation }: Props) {
       }
 
       if (result.errorCode) {
-        showToast(result.errorMessage || 'Failed to pick image.', 'error');
+        showToast(result.errorMessage || t('editProfile.pickFailed'), 'error');
         return;
       }
 
       const asset = result.assets?.[0];
 
       if (!asset?.uri) {
-        showToast('Please select a valid image.', 'error');
+        showToast(t('editProfile.invalidImage'), 'error');
         return;
       }
 
       if (asset.fileSize && asset.fileSize > maxProfileImageSize) {
-        showToast('Image size must be 5 MB or less.', 'error');
+        showToast(t('editProfile.imageTooBig'), 'error');
         return;
       }
 
@@ -115,7 +117,7 @@ function BusinessEditProfile({ navigation }: Props) {
         type: asset.type || 'image/jpeg',
       });
     } catch {
-      showToast('Failed to pick image.', 'error');
+      showToast(t('editProfile.pickFailed'), 'error');
     }
   };
 
@@ -140,13 +142,13 @@ function BusinessEditProfile({ navigation }: Props) {
         profileImage: profileDetails?.profileImage,
       });
 
-      showToast(response.message || 'Profile updated successfully.', 'success');
+      showToast(response.message || t('editProfile.updated'), 'success');
       navigation.goBack();
     } catch (error) {
       const message =
         error && typeof error === 'object' && 'message' in error
           ? String(error.message)
-          : 'Failed to update profile.';
+          : t('editProfile.updateFailed');
 
       showToast(message, 'error');
     }
@@ -168,7 +170,7 @@ function BusinessEditProfile({ navigation }: Props) {
             <BackSvg />
           </Pressable>
         }
-        title="Edit Profile"
+        title={t('editProfile.title')}
         bottomPadding={18}
         containerStyle={styles.header}
         horizontalPadding={16}
@@ -192,7 +194,7 @@ function BusinessEditProfile({ navigation }: Props) {
               )}
             </View>
             <Pressable
-              accessibilityLabel="Change profile photo"
+              accessibilityLabel={t('editProfile.changePhoto')}
               accessibilityRole="button"
               hitSlop={8}
               onPress={handleSelectImage}
@@ -203,25 +205,25 @@ function BusinessEditProfile({ navigation }: Props) {
           </View>
 
           <ProfileInput
-            label="First Name"
+            label={t('editProfile.firstName')}
             onChangeText={value => updateField('firstName', value)}
             value={form.firstName}
           />
           <ProfileInput
-            label="Last Name"
+            label={t('editProfile.lastName')}
             onChangeText={value => updateField('lastName', value)}
             value={form.lastName}
           />
           <ProfileInput
             keyboardType="phone-pad"
-            label="Phone Number"
+            label={t('editProfile.phoneNumber')}
             onChangeText={value => updateField('phoneNumber', value)}
             value={form.phoneNumber}
           />
           <ProfileInput
             autoCapitalize="none"
             keyboardType="email-address"
-            label="Email Address"
+            label={t('editProfile.email')}
             onChangeText={value => updateField('email', value)}
             value={form.email}
           />
@@ -237,7 +239,7 @@ function BusinessEditProfile({ navigation }: Props) {
             ]}
           >
             <Text style={styles.updateText}>
-              {loading ? 'Updating...' : 'Update Profile'}
+              {loading ? t('common.loading') : t('editProfile.saveChanges')}
             </Text>
           </Pressable>
         </View>

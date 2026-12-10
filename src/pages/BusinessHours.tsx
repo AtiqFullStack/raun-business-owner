@@ -6,13 +6,13 @@ import {
   ScrollView,
   Switch,
   TouchableOpacity,
-  Platform,
 } from 'react-native';
 import { colors } from '../styles/theme';
 import { vw } from '../utils/responsive';
 import Button from '../components/Button';
 import Logo from '../assets/svg/Code/Logo';
 import { navigate } from '../navigation/navigationRef';
+import { useT } from '../i18n';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -37,6 +37,7 @@ const TIME_OPTIONS = [
 ];
 
 export default function BusinessHours() {
+  const { t } = useT();
   const [hours, setHours] = useState<Record<string, DayConfig>>(DEFAULT_HOURS);
   const [pickerState, setPickerState] = useState<{
     visible: boolean;
@@ -70,8 +71,8 @@ export default function BusinessHours() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
       >
-        <Text style={styles.stepTitle}>Business Hours</Text>
-        <Text style={styles.stepSubtitle}>Set Your Business Hours</Text>
+        <Text style={styles.stepTitle}>{t('onb.step3Title')}</Text>
+        <Text style={styles.stepSubtitle}>{t('onb.step3Sub')}</Text>
 
         {DAYS.map((day) => {
           const config = hours[day];
@@ -111,7 +112,7 @@ export default function BusinessHours() {
                   </TouchableOpacity>
                 </View>
               ) : (
-                <Text style={styles.closedText}>Closed</Text>
+                <Text style={styles.closedText}>{t('onb.closed')}</Text>
               )}
             </View>
           );
@@ -122,27 +123,29 @@ export default function BusinessHours() {
       {pickerState.visible && (
         <View style={styles.pickerSheet}>
           <Text style={styles.pickerTitle}>
-            Select {pickerState.field === 'openTime' ? 'Opening' : 'Closing'} Time
+            {pickerState.field === 'openTime'
+              ? t('onb.selectOpenTime')
+              : t('onb.selectCloseTime')}
           </Text>
           <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-            {TIME_OPTIONS.map((t) => (
+            {TIME_OPTIONS.map((timeOption) => (
               <TouchableOpacity
-                key={t}
+                key={timeOption}
                 style={[
                   styles.pickerOption,
-                  hours[pickerState.day]?.[pickerState.field] === t &&
+                  hours[pickerState.day]?.[pickerState.field] === timeOption &&
                     styles.pickerOptionSelected,
                 ]}
-                onPress={() => setTime(pickerState.day, pickerState.field, t)}
+                onPress={() => setTime(pickerState.day, pickerState.field, timeOption)}
               >
                 <Text
                   style={[
                     styles.pickerOptionText,
-                    hours[pickerState.day]?.[pickerState.field] === t &&
+                    hours[pickerState.day]?.[pickerState.field] === timeOption &&
                       styles.pickerOptionTextSelected,
                   ]}
                 >
-                  {t}
+                  {timeOption}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -151,14 +154,14 @@ export default function BusinessHours() {
             style={styles.pickerCancel}
             onPress={() => setPickerState({ visible: false, day: '', field: 'openTime' })}
           >
-            <Text style={styles.pickerCancelText}>Cancel</Text>
+            <Text style={styles.pickerCancelText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
         </View>
       )}
 
       <View style={styles.footer}>
         <Button
-          title="Continue"
+          title={t('common.continue')}
           onPress={() => navigate('Documents')}
           style={styles.btn}
         />

@@ -12,6 +12,8 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import KeyboardWrapper from '../components/KeyboardWrapper';
 import { useAuth } from '../store/useAuth';
 import { useToast } from '../store/useToast';
+import { translate, useT } from '../i18n';
+import { LanguagePill } from '../components/LanguageSwitcher';
 import {
   isApiSuccess,
   useBusinessOwnerService,
@@ -94,8 +96,8 @@ const loginErrorMessage = (message?: string, status?: number) =>
   /invalid (email|password|credentials)|incorrect (email|password)/i.test(
     message || '',
   )
-    ? 'Incorrect email or password. Please try again, or reset your password.'
-    : message || 'Unable to sign in. Please try again.';
+    ? translate('login.badCredentials')
+    : message || translate('login.unableLogin');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -106,6 +108,7 @@ type LoginFieldErrors = {
 };
 
 export default function Login() {
+  const { t } = useT();
   const [isSignup, setIsSignup] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = React.useState('');
@@ -121,19 +124,18 @@ export default function Login() {
     const nextFieldErrors: LoginFieldErrors = {};
 
     if (!trimmedEmail) {
-      nextFieldErrors.email = 'Email is required.';
+      nextFieldErrors.email = t('login.emailReq');
     } else if (!EMAIL_REGEX.test(trimmedEmail)) {
-      nextFieldErrors.email = 'Please enter a valid email address.';
+      nextFieldErrors.email = t('login.emailInvalid');
     }
 
     if (!password) {
-      nextFieldErrors.password = 'Password is required.';
+      nextFieldErrors.password = t('login.passwordReq');
     }
 
     const normalizedPhone = phoneNumber.trim();
     if (isSignup && !/^\d{7,10}$/.test(normalizedPhone)) {
-      nextFieldErrors.phoneNumber =
-        'Mobile number must contain 7 to 10 digits.';
+      nextFieldErrors.phoneNumber = t('login.mobileInvalid');
     }
 
     if (Object.keys(nextFieldErrors).length > 0) {
@@ -145,7 +147,7 @@ export default function Login() {
     const continueRegistration = () => {
       if (!/^\d{7,10}$/.test(normalizedPhone)) {
         setIsSignup(true);
-        setError('Please add your mobile number to create your account.');
+        setError(t('login.addMobileSignup'));
         return;
       }
       goToSelector(trimmedEmail, password, normalizedPhone);
@@ -174,7 +176,7 @@ export default function Login() {
         });
 
         if (isProfileCompleted) {
-          showToast(response.message || 'Login successful', 'success');
+          showToast(response.message || t('login.loginSuccess'), 'success');
           resetTo('app');
           return;
         }
@@ -264,6 +266,9 @@ export default function Login() {
   return (
     <KeyboardWrapper scroll>
       <View style={styles.container}>
+        <View style={styles.langBar}>
+          <LanguagePill />
+        </View>
         <View>
           <Logo />
         </View>
@@ -280,7 +285,7 @@ export default function Login() {
           }}
         >
           <Text style={[styles.text, { color: colors.text }]}>
-            {isSignup ? 'Create Your Account' : 'Welcome Back!'}
+            {isSignup ? t('login.createAccount') : t('login.welcomeBack')}
           </Text>
           <Text
             style={[
@@ -294,9 +299,7 @@ export default function Login() {
               },
             ]}
           >
-            {isSignup
-              ? 'Sign up to become a Raun partner'
-              : 'Sign in to continue to your account'}
+            {isSignup ? t('login.signupSub') : t('login.loginSub')}
           </Text>
         </View>
 
@@ -332,7 +335,7 @@ export default function Login() {
         </View>
 
         <Button
-          title={isSignup ? 'Sign Up' : 'Login'}
+          title={isSignup ? t('login.signUpBtn') : t('login.loginBtn')}
           onPress={handleLogin}
           loading={loading}
           // size={'lg'}
@@ -353,9 +356,9 @@ export default function Login() {
           style={{ marginTop: 22, padding: 10 }}
         >
           <Text style={{ color: colors.textMuted }}>
-            {isSignup ? 'Already have an account? ' : "Don't have an account? "}
+            {isSignup ? t('login.alreadyAccount') : t('login.noAccount')}
             <Text style={{ color: colors.primary, fontWeight: '700' }}>
-              {isSignup ? 'Login' : 'Sign Up'}
+              {isSignup ? t('login.loginBtn') : t('login.signUpBtn')}
             </Text>
           </Text>
         </TouchableOpacity>
@@ -389,6 +392,7 @@ const Loginform = ({
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
 }) => {
+  const { t } = useT();
   const [hidepassword, setHidePassword] = useState(true);
   const isUnderReview = error === PROFILE_REVIEW_MESSAGE;
 
@@ -397,8 +401,8 @@ const Loginform = ({
       <View>
         {isSignup && (
           <InputText
-            label="Mobile Number"
-            placeholder="Enter mobile number"
+            label={t('login.mobileLabel')}
+            placeholder={t('login.mobilePh')}
             value={phoneNumber}
             onChangeText={onPhoneChange}
             keyboardType="number-pad"
@@ -407,8 +411,8 @@ const Loginform = ({
           />
         )}
         <InputText
-          placeholder={'Enter Your Email'}
-          label={'Email'}
+          placeholder={t('login.emailPh')}
+          label={t('login.emailLabel')}
           leftIcon={<EmailSvg />}
           value={email}
           onChangeText={onEmailChange}
@@ -418,8 +422,8 @@ const Loginform = ({
           error={emailError}
         />
         <InputText
-          placeholder={'Password'}
-          label={'Password'}
+          placeholder={t('login.passwordPh')}
+          label={t('login.passwordLabel')}
           leftIcon={<LockSvg />}
           value={password}
           onChangeText={onPasswordChange}
@@ -473,15 +477,13 @@ const Loginform = ({
                 ]}
               >
                 {isUnderReview
-                  ? 'Profile under review'
+                  ? t('login.reviewTitle')
                   : isSignup
-                  ? 'Check your details'
-                  : 'Unable to sign in'}
+                  ? t('login.checkDetailsTitle')
+                  : t('login.unableTitle')}
               </Text>
               <Text style={styles.feedbackMessage}>
-                {isUnderReview
-                  ? 'Our team is reviewing your profile. You can sign in once it’s approved.'
-                  : error}
+                {isUnderReview ? t('login.reviewMessage') : error}
               </Text>
             </View>
           </View>
@@ -497,7 +499,7 @@ const Loginform = ({
             color: colors.secondary,
           }}
         >
-          Forgot Password?
+          {t('login.forgotPassword')}
         </Text>
       )}
     </View>
@@ -508,9 +510,14 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: colors.screen,
     alignItems: 'center',
-    paddingTop: 130,
+    paddingTop: 100,
     paddingBottom: 100,
     // justifyContent: 'center',
+  },
+  langBar: {
+    alignSelf: 'flex-end',
+    marginRight: 20,
+    marginBottom: 18,
   },
   text: {
     fontSize: 25,

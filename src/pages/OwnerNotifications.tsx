@@ -4,11 +4,13 @@ import KeyboardWrapper from '../components/KeyboardWrapper';
 import CommonHeader from '../components/CommonHeader';
 import { useOwnerNotifications } from '../store/useOwnerNotifications';
 import { openDemandNotification } from '../services/demandNotificationNavigation';
+import { useT } from '../i18n';
 export default function OwnerNotifications() {
+  const { t, language } = useT();
   const items = useOwnerNotifications(state => state.items);
   return (
     <KeyboardWrapper>
-      <CommonHeader title="Notifications" />
+      <CommonHeader title={t('notif.title')} />
       <FlatList
         data={items}
         keyExtractor={item => item.key}
@@ -20,19 +22,19 @@ export default function OwnerNotifications() {
             style={styles.card}
           >
             <Text style={styles.title}>
-              {item.title || 'Service booking update'}
+              {item.title || t('notif.bookingUpdate')}
             </Text>
             <Text style={styles.body}>{item.body}</Text>
             <Text style={styles.time}>
-              {new Date(item.receivedAt).toLocaleString()}
+              {new Date(item.receivedAt).toLocaleString(
+                language === 'ms' ? 'ms-MY' : 'en-US',
+              )}
             </Text>
           </Pressable>
         )}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.body}>
-              New booking updates will appear here.
-            </Text>
+            <Text style={styles.body}>{t('notif.empty')}</Text>
           </View>
         }
       />

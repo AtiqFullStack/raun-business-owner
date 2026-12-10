@@ -16,6 +16,7 @@ import CommonHeader from '../../components/CommonHeader';
 import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
+import { useT, type AppLanguage, type TranslationKey } from '../../i18n';
 
 type WebViewHandle = {
   reload: () => void;
@@ -27,9 +28,11 @@ const WebViewBox = WebView as unknown as React.ComponentType<
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyWebPortal'>;
 
-const NATIVE_SHELL_SCRIPT = `
+function buildNativeShellScript(language: AppLanguage): string {
+  return `
 (function () {
   try {
+    document.cookie = 'raun_locale=${language}; path=/; max-age=31536000; SameSite=Lax';
     var meta = document.querySelector('meta[name="viewport"]');
     var content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
     if (meta) { meta.setAttribute('content', content); }
@@ -58,52 +61,64 @@ const NATIVE_SHELL_SCRIPT = `
   true;
 })();
 `;
+}
 
-const PATH_TITLES: Array<[string, string]> = [
-  ['/merchant/programs/new', 'New Program'],
-  ['/merchant/programs', 'Loyalty Programs'],
-  ['/merchant/campaigns/new', 'New Campaign'],
-  ['/merchant/campaigns', 'Campaigns'],
-  ['/merchant/customers', 'Customers'],
-  ['/merchant/transactions', 'Transactions'],
-  ['/merchant/analytics', 'Analytics'],
-  ['/merchant/staff', 'Staff & Roles'],
-  ['/merchant/branches', 'Branches'],
-  ['/merchant/subscription', 'Subscription'],
-  ['/merchant/settlement', 'Raun Points'],
-  ['/merchant/notifications', 'Notifications'],
-  ['/merchant/settings', 'Business Profile'],
-  ['/merchant/scan', 'QR Scanner'],
-  ['/merchant', 'Merchant Workspace'],
+const PATH_TITLE_KEYS: Array<[string, TranslationKey]> = [
+  ['/merchant/programs/new', 'web.path.newProgram'],
+  ['/merchant/programs', 'web.path.programs'],
+  ['/merchant/campaigns/new', 'web.path.newCampaign'],
+  ['/merchant/campaigns', 'web.path.campaigns'],
+  ['/merchant/customers', 'web.path.customers'],
+  ['/merchant/transactions', 'web.path.transactions'],
+  ['/merchant/analytics', 'web.path.analytics'],
+  ['/merchant/staff', 'web.path.staff'],
+  ['/merchant/branches', 'web.path.branches'],
+  ['/merchant/subscription', 'web.path.subscription'],
+  ['/merchant/settlement', 'web.path.settlement'],
+  ['/merchant/notifications', 'web.path.notifications'],
+  ['/merchant/settings', 'web.path.settings'],
+  ['/merchant/scan', 'web.path.scan'],
+  ['/merchant', 'web.path.workspace'],
 ];
 
-function titleFromUrl(url: string | undefined, fallback: string): string {
+function titleFromUrl(
+  url: string | undefined,
+  fallback: string,
+  t: (k: TranslationKey) => string,
+): string {
   if (!url) return fallback;
   try {
     const pathname = new URL(url).pathname;
-    const match = PATH_TITLES.find(([prefix]) => pathname.startsWith(prefix));
-    return match ? match[1] : fallback;
+    const match = PATH_TITLE_KEYS.find(([prefix]) =>
+      pathname.startsWith(prefix),
+    );
+    return match ? t(match[1]) : fallback;
   } catch {
     return fallback;
   }
 }
 
 export default function LoyaltyWebPortal({ navigation, route }: Props) {
+  const { t, language } = useT();
   const portalUrl = useLoyaltyAuth(state => state.portalUrl);
   const loyaltyToken = useLoyaltyAuth(state => state.loyaltyToken);
   const merchantId = useLoyaltyAuth(state => state.merchantId);
   const path = route.params?.path ?? '/merchant';
   const safePath = path.startsWith('/') ? path : `/${path}`;
-  const initialTitle = route.params?.title ?? 'Business Loyalty';
+  const initialTitle = route.params?.title ?? t('loyalty.businessLoyalty');
 
+  const directSeparator = safePath.includes('?') ? '&' : '?';
   const targetUrl = loyaltyToken
-    ? `${portalUrl}/api/v1/auth/webview-sso?next=${encodeURIComponent(safePath)}${
+    ? `${portalUrl}/api/v1/auth/webview-sso?next=${encodeURIComponent(safePath)}&lang=${language}${
         merchantId ? `&merchantId=${encodeURIComponent(merchantId)}` : ''
       }`
-    : `${portalUrl}${safePath}`;
+    : `${portalUrl}${safePath}${directSeparator}lang=${language}`;
 
   const requestHeaders = {
     'ngrok-skip-browser-warning': 'true',
+    'X-Locale': language,
+    'Accept-Language':
+      language === 'ms' ? 'ms-MY,ms;q=0.9,en;q=0.8' : 'en-US,en;q=0.9',
     ...(loyaltyToken
       ? {
           Authorization: `Bearer ${loyaltyToken}`,
@@ -112,6 +127,8 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
       : {}),
     ...(merchantId ? { 'X-Merchant-Id': merchantId } : {}),
   };
+
+  const nativeShellScript = buildNativeShellScript(language);
 
   const webRef = useRef<WebViewHandle | null>(null);
   const cameraAskedRef = useRef(false);
@@ -160,12 +177,12 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
       <CommonHeader
         useSafeAreaTop
         title={headerTitle}
-        subtitle="Raun Business"
+        subtitle={t('web.subtitle')}
         left={
           <TouchableOpacity
             onPress={handleBack}
             style={styles.headerBtn}
-            accessibilityLabel="Back"
+            accessibilityLabel={t('common.back')}
           >
             <ArrowLeft size={20} color="#FFFFFF" />
           </TouchableOpacity>
@@ -177,7 +194,7 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
               webRef.current?.reload();
             }}
             style={styles.headerBtn}
-            accessibilityLabel="Refresh"
+            accessibilityLabel={t('common.refresh')}
           >
             <RotateCw size={18} color="#FFFFFF" />
           </TouchableOpacity>
@@ -186,7 +203,7 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
 
       {errorMsg ? (
         <View style={styles.errorBox}>
-          <Text style={styles.errorTitle}>Unable to load screen</Text>
+          <Text style={styles.errorTitle}>{t('web.unableLoad')}</Text>
           <Text style={styles.errorBody}>{errorMsg}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
@@ -196,12 +213,13 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
               webRef.current?.reload();
             }}
           >
-            <Text style={styles.retryText}>Try Again</Text>
+            <Text style={styles.retryText}>{t('common.tryAgain')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.webWrap}>
           <WebViewBox
+            key={`${language}:${safePath}`}
             ref={webRef}
             source={{
               uri: targetUrl,
@@ -215,8 +233,8 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
             mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
-            injectedJavaScriptBeforeContentLoaded={NATIVE_SHELL_SCRIPT}
-            injectedJavaScript={NATIVE_SHELL_SCRIPT}
+            injectedJavaScriptBeforeContentLoaded={nativeShellScript}
+            injectedJavaScript={nativeShellScript}
             showsHorizontalScrollIndicator={false}
             showsVerticalScrollIndicator={false}
             bounces={false}
@@ -227,7 +245,7 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
             allowsBackForwardNavigationGestures
             onNavigationStateChange={navState => {
               setCanGoBack(Boolean(navState.canGoBack));
-              setHeaderTitle(titleFromUrl(navState.url, initialTitle));
+              setHeaderTitle(titleFromUrl(navState.url, initialTitle, t));
               if (navState.url?.includes('/merchant/scan')) {
                 ensureCameraPermission().catch(() => {});
               }
@@ -237,8 +255,7 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
             onError={(e: { nativeEvent?: { description?: string } }) => {
               setLoading(false);
               setErrorMsg(
-                e.nativeEvent?.description ||
-                  'Please check your internet connection and try again.',
+                e.nativeEvent?.description || t('web.checkInternet'),
               );
             }}
           />

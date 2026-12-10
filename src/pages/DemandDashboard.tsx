@@ -3,7 +3,6 @@ import { formatMoney } from '../utils/currency';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   RefreshControl,
@@ -19,7 +18,6 @@ import {
   CalendarCheck2,
   ChevronRight,
   Clock3,
-  Menu,
   Wallet,
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -29,7 +27,6 @@ import KeyboardWrapper from '../components/KeyboardWrapper';
 import BookingActions from '../components/demand/BookingActions';
 import useDemandDashboard from '../hooks/useDemandDashboard';
 import { useAuth } from '../store/useAuth';
-import { resetTo } from '../navigation/navigationRef';
 import Logo from '../assets/svg/Logo.svg';
 import {
   bookingAmount,
@@ -38,6 +35,7 @@ import {
 } from '../services/demandBookingService';
 import useOwnerProfile from '../hooks/useOwnerProfile';
 import getImageUrl from '../utils/urlConvertor';
+import { useT } from '../i18n';
 
 const statusColors = {
   pending: { color: '#B65B16', backgroundColor: '#FFF1E6' },
@@ -48,6 +46,7 @@ const statusColors = {
 };
 
 export default function DemandDashboard() {
+  const { t, language } = useT();
   const { data, loading, error, refresh } = useDemandDashboard();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const fallbackName = useAuth(state => state.user?.name);
@@ -75,19 +74,6 @@ export default function DemandDashboard() {
       screen: 'Booking',
       params: { status, period: onlyToday ? 'today' : undefined },
     });
-  const menu = () =>
-    Alert.alert('Account', undefined, [
-      { text: 'My profile', onPress: () => navigation.navigate('Account') },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: () => {
-          useAuth.getState().logout();
-          resetTo('login');
-        },
-      },
-      { text: 'Close', style: 'cancel' },
-    ]);
 
   return (
     <KeyboardWrapper dismissOnTap={false}>
@@ -109,7 +95,7 @@ export default function DemandDashboard() {
             <Logo width={76} height={28} />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open notifications"
+              accessibilityLabel={t('demand.openNotifications')}
               onPress={() => navigation.navigate('Notification')}
               style={styles.headerButton}
             >
@@ -118,18 +104,22 @@ export default function DemandDashboard() {
           </View>
           <View style={styles.greetingRow}>
             <View style={styles.greetingCopy}>
-              <Text style={styles.eyebrow}>YOUR WORKDAY, AT A GLANCE</Text>
+              <Text style={styles.eyebrow}>{t('demand.eyebrow')}</Text>
               <Text style={styles.greeting}>
-                Hello{name ? `, ${name}` : ''}
+                {t('home.hello').replace(',', '')}
+                {name ? `, ${name}` : ''}
               </Text>
             </View>
             <View style={styles.dateChip}>
               <CalendarDays size={13} color="#C9DEDA" />
               <Text style={styles.dateChipText}>
-                {new Date().toLocaleDateString(undefined, {
-                  day: 'numeric',
-                  month: 'short',
-                })}
+                {new Date().toLocaleDateString(
+                  language === 'ms' ? 'ms-MY' : undefined,
+                  {
+                    day: 'numeric',
+                    month: 'short',
+                  },
+                )}
               </Text>
             </View>
           </View>
@@ -154,9 +144,13 @@ export default function DemandDashboard() {
             <View style={styles.revenueCard}>
               <View style={styles.revenueTop}>
                 <View style={styles.revenueCopy}>
-                  <Text style={styles.revenueLabel}>Revenue Today</Text>
+                  <Text style={styles.revenueLabel}>
+                    {t('demand.revenueToday')}
+                  </Text>
                   <Text style={styles.revenueValue}>{revenue}</Text>
-                  <Text style={styles.revenueHint}>Paid services</Text>
+                  <Text style={styles.revenueHint}>
+                    {t('demand.paidServices')}
+                  </Text>
                 </View>
                 <View style={styles.walletIcon}>
                   <Wallet size={23} color="#164C48" strokeWidth={1.6} />
@@ -165,22 +159,24 @@ export default function DemandDashboard() {
               <View style={styles.workdayStats}>
                 {[
                   {
-                    label: 'New Booking',
+                    label: t('demand.newBooking'),
+                    a11y: 'View new booking',
                     value: metrics?.newBookings,
                     status: 'all' as const,
                     onlyToday: true,
                   },
                   {
-                    label: 'Pending',
+                    label: t('demand.pending'),
+                    a11y: 'View pending',
                     value: metrics?.pending,
                     status: 'pending' as const,
                     onlyToday: false,
                   },
                 ].map((item, index) => (
                   <Pressable
-                    key={item.label}
+                    key={item.a11y}
                     accessibilityRole="button"
-                    accessibilityLabel={`View ${item.label.toLowerCase()}`}
+                    accessibilityLabel={item.a11y}
                     onPress={() => openBookings(item.status, item.onlyToday)}
                     style={[
                       styles.workdayStat,
@@ -208,31 +204,34 @@ export default function DemandDashboard() {
             </View>
 
             <View style={styles.overviewHeader}>
-              <Text style={styles.overviewLabel}>Overview</Text>
-              <Text style={styles.overviewPeriod}>All time</Text>
+              <Text style={styles.overviewLabel}>{t('demand.overview')}</Text>
+              <Text style={styles.overviewPeriod}>{t('demand.allTime')}</Text>
             </View>
             <View style={styles.overview}>
               {[
                 {
-                  label: 'Bookings',
+                  label: t('demand.bookings'),
+                  a11y: 'View bookings',
                   value: metrics?.bookings,
                   status: 'all' as const,
                 },
                 {
-                  label: 'Completed',
+                  label: t('demand.completed'),
+                  a11y: 'View completed',
                   value: metrics?.completed,
                   status: 'completed' as const,
                 },
                 {
-                  label: 'Cancelled',
+                  label: t('demand.cancelled'),
+                  a11y: 'View cancelled',
                   value: metrics?.cancelled,
                   status: 'cancelled' as const,
                 },
               ].map((item, index) => (
                 <Pressable
-                  key={item.label}
+                  key={item.a11y}
                   accessibilityRole="button"
-                  accessibilityLabel={`View ${item.label.toLowerCase()}`}
+                  accessibilityLabel={item.a11y}
                   onPress={() => openBookings(item.status)}
                   style={[
                     styles.overviewStat,
@@ -255,22 +254,24 @@ export default function DemandDashboard() {
                   onPress={refresh}
                   style={styles.retryButton}
                 >
-                  <Text style={styles.link}>Retry</Text>
+                  <Text style={styles.link}>{t('common.retry')}</Text>
                 </Pressable>
               </View>
             )}
 
             <View style={styles.sectionHeading}>
-              <Text style={styles.heading}>Your bookings</Text>
+              <Text style={styles.heading}>{t('demand.yourBookings')}</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`View all ${
-                  today ? 'Today’s Bookings' : 'Upcoming Booking'
+                  today
+                    ? t('demand.todaysBookings')
+                    : t('demand.upcomingBooking')
                 }`}
                 onPress={() => openBookings('all', today)}
                 style={styles.viewAll}
               >
-                <Text style={styles.link}>View all</Text>
+                <Text style={styles.link}>{t('demand.viewAll')}</Text>
                 <ChevronRight color="#DB6B1D" size={15} />
               </Pressable>
             </View>
@@ -278,12 +279,12 @@ export default function DemandDashboard() {
               {[
                 {
                   key: 'today' as const,
-                  label: 'Today’s Bookings',
+                  label: t('demand.todaysBookings'),
                   count: data?.todayTotal,
                 },
                 {
                   key: 'upcoming' as const,
-                  label: 'Upcoming Booking',
+                  label: t('demand.upcomingBooking'),
                   count: undefined,
                 },
               ].map(tab => (
@@ -316,9 +317,7 @@ export default function DemandDashboard() {
               ))}
             </View>
             <Text style={styles.sectionHint}>
-              {today
-                ? 'Received or scheduled today'
-                : 'Your next scheduled services'}
+              {today ? t('demand.todayHint') : t('demand.upcomingHint')}
             </Text>
 
             <View style={styles.bookingList}>
@@ -346,19 +345,23 @@ export default function DemandDashboard() {
                     />
                   </View>
                   <Text style={styles.emptyTitle}>
-                    {today ? 'No bookings today' : 'No upcoming bookings'}
+                    {today
+                      ? t('demand.noBookingsToday')
+                      : t('demand.noUpcoming')}
                   </Text>
                   <Text style={styles.emptyCopy}>
                     {today
-                      ? 'New requests and today’s services will appear here.'
-                      : 'Your future service requests will appear here.'}
+                      ? t('demand.emptyTodayDesc')
+                      : t('demand.emptyUpcomingDesc')}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => openBookings()}
                     style={styles.browseButton}
                   >
-                    <Text style={styles.browseLabel}>Browse all bookings</Text>
+                    <Text style={styles.browseLabel}>
+                      {t('demand.browseAll')}
+                    </Text>
                     <ChevronRight color="#164C48" size={15} />
                   </Pressable>
                 </View>

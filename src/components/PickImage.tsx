@@ -15,6 +15,7 @@ import {
   CameraOptions,
   ImageLibraryOptions,
 } from 'react-native-image-picker';
+import { useT } from '../i18n';
 
 type ImageSource = 'camera' | 'gallery' | 'both';
 type CameraType = 'front' | 'back';
@@ -40,6 +41,7 @@ const ImagePickerModal = ({
   source = 'both',
   cameraType = 'back',
 }: ImagePickerModalProps) => {
+  const { t } = useT();
 
   const handleCamera = async () => {
     const options: CameraOptions = {
@@ -105,43 +107,26 @@ const ImagePickerModal = ({
 
         <View style={styles.container}>
 
-          <Text style={styles.title}>
-            Select Image
-          </Text>
+          <Text style={styles.title}>{t('picker.title')}</Text>
 
           {showCamera && (
-            <TouchableOpacity
-              style={styles.option}
-              onPress={handleCamera}
-            >
+            <TouchableOpacity style={styles.option} onPress={handleCamera}>
               <Text style={styles.icon}>📷</Text>
 
-              <Text style={styles.optionText}>
-                Take Photo
-              </Text>
+              <Text style={styles.optionText}>{t('picker.camera')}</Text>
             </TouchableOpacity>
           )}
 
           {showGallery && (
-            <TouchableOpacity
-              style={styles.option}
-              onPress={handleGallery}
-            >
+            <TouchableOpacity style={styles.option} onPress={handleGallery}>
               <Text style={styles.icon}>🖼️</Text>
 
-              <Text style={styles.optionText}>
-                Choose from Gallery
-              </Text>
+              <Text style={styles.optionText}>{t('picker.gallery')}</Text>
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity
-            style={styles.cancelButton}
-            onPress={onClose}
-          >
-            <Text style={styles.cancelText}>
-              Cancel
-            </Text>
+          <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+            <Text style={styles.cancelText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
 
         </View>

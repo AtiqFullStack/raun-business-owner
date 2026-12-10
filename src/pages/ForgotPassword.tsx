@@ -11,9 +11,11 @@ import {
   useBusinessOwnerService,
 } from '../services/businessOwnerService';
 import { colors } from '../styles/theme';
+import { useT } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'forgotPassword'>;
 export default function ForgotPassword({ route, navigation }: Props) {
+  const { t } = useT();
   const [email, setEmail] = useState(route.params?.email || '');
   const [sent, setSent] = useState(false);
   const [done, setDone] = useState(false);
@@ -27,11 +29,11 @@ export default function ForgotPassword({ route, navigation }: Props) {
   const { forgotPassword, resetPassword, loading } = useBusinessOwnerService();
   const send = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErrors({ email: 'Please enter a valid email address.' });
+      setErrors({ email: t('login.emailInvalid') });
       return;
     }
     if (Date.now() < resendAt) {
-      setError('Please wait one minute before requesting another code.');
+      setError(t('forgot.waitMinute'));
       return;
     }
     setErrors({});
@@ -40,27 +42,20 @@ export default function ForgotPassword({ route, navigation }: Props) {
     try {
       const response = await forgotPassword(email.trim());
       if (!isApiSuccess(response.success))
-        throw new Error(
-          response.message ||
-            'Unable to send the reset code. Please try again.',
-        );
+        throw new Error(response.message || t('forgot.unableSend'));
       setSent(true);
       setOtp('');
       setResendAt(Date.now() + 60000);
-      setMessage(response.message || 'Check your email for a reset code.');
+      setMessage(response.message || t('forgot.checkEmail'));
     } catch (err: any) {
-      setError(
-        err?.message || 'Unable to send the reset code. Please try again.',
-      );
+      setError(err?.message || t('forgot.unableSend'));
     }
   };
   const reset = async () => {
     const next: Record<string, string> = {};
-    if (!/^\d{6}$/.test(otp))
-      next.otp = 'Enter the 6-digit reset code from your email.';
-    if (password.length < 6)
-      next.password = 'Use at least 6 characters for your new password.';
-    if (password !== confirm) next.confirm = 'Passwords do not match.';
+    if (!/^\d{6}$/.test(otp)) next.otp = t('forgot.invalidOtp');
+    if (password.length < 6) next.password = t('forgot.shortPwd');
+    if (password !== confirm) next.confirm = t('forgot.mismatchPwd');
     setErrors(next);
     setError('');
     if (Object.keys(next).length) return;
@@ -71,27 +66,20 @@ export default function ForgotPassword({ route, navigation }: Props) {
         password,
       });
       if (!isApiSuccess(response.success))
-        throw new Error(
-          response.message ||
-            'Unable to reset your password. Please try again.',
-        );
+        throw new Error(response.message || t('forgot.unableReset'));
       setPassword('');
       setConfirm('');
       setOtp('');
       setDone(true);
-      setMessage(
-        'Password reset successfully. Sign in with your new password.',
-      );
+      setMessage(t('forgot.resetSuccess'));
     } catch (err: any) {
-      setError(
-        err?.message || 'Unable to reset your password. Please try again.',
-      );
+      setError(err?.message || t('forgot.unableReset'));
     }
   };
   return (
     <KeyboardWrapper scroll>
       <CommonHeader
-        title="Forgot Password"
+        title={t('forgot.title')}
         useSafeAreaTop
         left={
           <Text
@@ -99,15 +87,13 @@ export default function ForgotPassword({ route, navigation }: Props) {
             onPress={() => navigation.goBack()}
             style={{ color: colors.textLight, padding: 8 }}
           >
-            Back
+            {t('common.back')}
           </Text>
         }
       />
       <View style={styles.content}>
         <Text style={styles.copy}>
-          {done
-            ? 'Your password has been updated.'
-            : 'Enter your registered email address to reset your password.'}
+          {done ? t('forgot.doneCopy') : t('forgot.enterEmailCopy')}
         </Text>
         {!!message && (
           <Text accessibilityLiveRegion="polite" style={styles.copy}>
@@ -117,7 +103,7 @@ export default function ForgotPassword({ route, navigation }: Props) {
         {!done && (
           <>
             <InputText
-              label="Email"
+              label={t('login.emailLabel')}
               value={email}
               onChangeText={value => {
                 setEmail(value);
@@ -132,7 +118,7 @@ export default function ForgotPassword({ route, navigation }: Props) {
             {sent && (
               <>
                 <InputText
-                  label="Reset Code"
+                  label={t('forgot.resetCode')}
                   value={otp}
                   onChangeText={value => {
                     setOtp(value.replace(/\D/g, '').slice(0, 6));
@@ -143,7 +129,7 @@ export default function ForgotPassword({ route, navigation }: Props) {
                   error={errors.otp}
                 />
                 <InputText
-                  label="New Password"
+                  label={t('forgot.newPassword')}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
@@ -151,7 +137,7 @@ export default function ForgotPassword({ route, navigation }: Props) {
                   error={errors.password}
                 />
                 <InputText
-                  label="Confirm Password"
+                  label={t('forgot.confirmPassword')}
                   value={confirm}
                   onChangeText={setConfirm}
                   secureTextEntry
@@ -169,7 +155,11 @@ export default function ForgotPassword({ route, navigation }: Props) {
         )}
         <Button
           title={
-            done ? 'Back to Login' : sent ? 'Reset Password' : 'Send Reset Code'
+            done
+              ? t('forgot.backToLogin')
+              : sent
+              ? t('forgot.resetPassword')
+              : t('forgot.sendCode')
           }
           loading={loading}
           onPress={done ? () => navigation.goBack() : sent ? reset : send}
@@ -182,7 +172,7 @@ export default function ForgotPassword({ route, navigation }: Props) {
               onPress={loading ? undefined : send}
               style={styles.link}
             >
-              Resend Code
+              {t('forgot.resendCode')}
             </Text>
             <Text
               accessibilityRole="button"
@@ -201,7 +191,7 @@ export default function ForgotPassword({ route, navigation }: Props) {
               }
               style={styles.link}
             >
-              Use a different email
+              {t('forgot.diffEmail')}
             </Text>
           </>
         )}

@@ -15,26 +15,33 @@ import { OnDemand, BusinesIcon } from '../assets/svg';
 import { navigate } from '../navigation/navigationRef';
 import TrueTick from '../assets/svg/Code/TrueTick';
 import type { RootStackParamList } from '../navigation';
+import { useT, type TranslationKey } from '../i18n';
 
 type BusinessOptionKey = 'business' | 'service';
 type Props = NativeStackScreenProps<RootStackParamList, 'tellBusiness'>;
 
-const OPTIONS = [
+const OPTIONS: Array<{
+  key: BusinessOptionKey;
+  titleKey: TranslationKey;
+  subKey: TranslationKey;
+  Icon: typeof BusinesIcon;
+}> = [
   {
     key: 'business',
-    title: 'Business',
-    subTitle: 'For any kind of business',
+    titleKey: 'selector.businessTitle',
+    subKey: 'selector.businessSub',
     Icon: BusinesIcon,
   },
   {
     key: 'service',
-    title: 'Service Provider',
-    subTitle: 'On Demand Service.',
+    titleKey: 'selector.providerTitle',
+    subKey: 'selector.providerSub',
     Icon: OnDemand,
   },
 ];
 
 export default function BusinessSelector({ route }: Props) {
+  const { t } = useT();
   const [selected, setSelected] = useState<BusinessOptionKey | null>(null);
 
   const handleContinue = () => {
@@ -62,10 +69,8 @@ export default function BusinessSelector({ route }: Props) {
         useSafeAreaTop
         children={
           <View style={{ paddingBottom: 25 }}>
-            <Text style={styles.heading}>Tell us about your Business</Text>
-            <Text style={styles.subHeading}>
-              Select the option that best describes you
-            </Text>
+            <Text style={styles.heading}>{t('selector.title')}</Text>
+            <Text style={styles.subHeading}>{t('selector.subtitle')}</Text>
             <Stepper length={2} currentStep={0} />
           </View>
         }
@@ -75,13 +80,13 @@ export default function BusinessSelector({ route }: Props) {
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
       >
-        {OPTIONS.map(({ key, title, subTitle, Icon }) => {
+        {OPTIONS.map(({ key, titleKey, subKey, Icon }) => {
           const isSelected = selected === key;
           return (
             <TouchableOpacity
               key={key}
               activeOpacity={0.85}
-              onPress={() => setSelected(key as BusinessOptionKey)}
+              onPress={() => setSelected(key)}
               style={[styles.card, isSelected && styles.cardSelected]}
             >
               <View
@@ -96,9 +101,9 @@ export default function BusinessSelector({ route }: Props) {
                     isSelected && styles.cardTitleSelected,
                   ]}
                 >
-                  {title}
+                  {t(titleKey)}
                 </Text>
-                <Text style={styles.cardSub}>{subTitle}</Text>
+                <Text style={styles.cardSub}>{t(subKey)}</Text>
               </View>
               <View style={[styles.radio, isSelected && styles.radioSelected]}>
                 {isSelected && <TrueTick />}
@@ -108,7 +113,7 @@ export default function BusinessSelector({ route }: Props) {
         })}
 
         <Button
-          title="Continue"
+          title={t('common.continue')}
           onPress={handleContinue}
           disabled={!selected}
           fullWidth

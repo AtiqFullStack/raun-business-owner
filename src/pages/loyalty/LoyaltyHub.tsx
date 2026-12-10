@@ -45,57 +45,58 @@ import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
 import { useToast } from '../../store/useToast';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
+import { useT, type TranslationKey } from '../../i18n';
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyHub'>;
 
 type PortalAction = {
-  label: string;
+  labelKey: TranslationKey;
   path: string;
   perm?: string;
   Icon: typeof Gift;
 };
 
 const PORTAL_ACTIONS: PortalAction[] = [
-  { label: 'Programs', path: '/merchant/programs', perm: 'programs', Icon: Gift },
+  { labelKey: 'home.programs', path: '/merchant/programs', perm: 'programs', Icon: Gift },
   {
-    label: 'Campaigns',
+    labelKey: 'home.campaigns',
     path: '/merchant/campaigns',
     perm: 'campaigns',
     Icon: Megaphone,
   },
   {
-    label: 'Transactions',
+    labelKey: 'loyalty.transactions',
     path: '/merchant/transactions',
     perm: 'customers',
     Icon: ArrowLeftRight,
   },
   {
-    label: 'Analytics',
+    labelKey: 'loyalty.analytics',
     path: '/merchant/analytics',
     perm: 'analytics',
     Icon: BarChart3,
   },
-  { label: 'Staff', path: '/merchant/staff', perm: 'staff', Icon: UserCog },
+  { labelKey: 'home.staff', path: '/merchant/staff', perm: 'staff', Icon: UserCog },
   {
-    label: 'Branches',
+    labelKey: 'loyalty.branches',
     path: '/merchant/branches',
     perm: 'staff',
     Icon: Building2,
   },
   {
-    label: 'Subscription',
+    labelKey: 'loyalty.subscription',
     path: '/merchant/subscription',
     perm: 'billing',
     Icon: CreditCard,
   },
   {
-    label: 'Raun Points',
+    labelKey: 'loyalty.raunPoints',
     path: '/merchant/settlement',
     perm: 'billing',
     Icon: Coins,
   },
   {
-    label: 'Profile & QR',
+    labelKey: 'loyalty.profileQr',
     path: '/merchant/settings',
     perm: 'staff',
     Icon: Settings,
@@ -114,6 +115,7 @@ function formatTxDelta(t: MerchantSummaryResponse['recentTransactions'][number])
 }
 
 export default function LoyaltyHub({ navigation }: Props) {
+  const { t } = useT();
   const showToast = useToast(s => s.showToast);
   const ownerPhone = useAuth(s => s.user?.profileDetails?.phoneNumber ?? '');
   const {
@@ -152,7 +154,7 @@ export default function LoyaltyHub({ navigation }: Props) {
         if (isLoyaltyUnauthorized(err)) {
           clearLoyaltySession();
           setSummary(null);
-          showToast('Loyalty session expired. Please reconnect.', 'error');
+          showToast(t('loyalty.sessionExpired'), 'error');
           return;
         }
         const msg = extractLoyaltyError(err);
@@ -162,7 +164,7 @@ export default function LoyaltyHub({ navigation }: Props) {
         setRefreshing(false);
       }
     },
-    [loyaltyToken, setMerchantId, clearLoyaltySession, showToast],
+    [loyaltyToken, setMerchantId, clearLoyaltySession, showToast, t],
   );
 
   useFocusEffect(
@@ -188,10 +190,10 @@ export default function LoyaltyHub({ navigation }: Props) {
         setLoyaltySession({ token: verified.token, phone: trimmed });
         setOtp('');
         setOtpSent(false);
-        showToast('Connected to Raun Loyalty!', 'success');
+        showToast(t('loyalty.connected'), 'success');
       } else {
         setOtpSent(true);
-        showToast('OTP sent to your mobile number.', 'success');
+        showToast(t('loyalty.otpSent'), 'success');
       }
     } catch (err) {
       showToast(extractLoyaltyError(err), 'error');
@@ -208,7 +210,7 @@ export default function LoyaltyHub({ navigation }: Props) {
       setLoyaltySession({ token: res.token, phone: phone.trim() });
       setOtp('');
       setOtpSent(false);
-      showToast('Connected to Raun Loyalty!', 'success');
+      showToast(t('loyalty.connected'), 'success');
     } catch (err) {
       showToast(extractLoyaltyError(err), 'error');
     } finally {
@@ -223,29 +225,25 @@ export default function LoyaltyHub({ navigation }: Props) {
   };
 
   const handleReverse = (txId: string) => {
-    Alert.alert(
-      'Reverse Transaction',
-      'Reverse this loyalty transaction? Customer balance will be restored.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reverse',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const r = await reverseLoyaltyTransaction(
-                txId,
-                'Reversed from Business Owner App',
-              );
-              showToast(r.summary || 'Transaction reversed.', 'success');
-              loadSummary(true);
-            } catch (err) {
-              showToast(extractLoyaltyError(err), 'error');
-            }
-          },
+    Alert.alert(t('loyalty.reverseTitle'), t('loyalty.reverseMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('loyalty.reverseBtn'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const r = await reverseLoyaltyTransaction(
+              txId,
+              'Reversed from Business Owner App',
+            );
+            showToast(r.summary || t('loyalty.reversedSuccess'), 'success');
+            loadSummary(true);
+          } catch (err) {
+            showToast(extractLoyaltyError(err), 'error');
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const canReverse = summary?.permissions.includes('reverse');
@@ -259,9 +257,11 @@ export default function LoyaltyHub({ navigation }: Props) {
     <View style={styles.screen}>
       <CommonHeader
         useSafeAreaTop
-        title="Business Loyalty"
+        title={t('loyalty.businessLoyalty')}
         subtitle={
-          summary ? `${summary.merchant.name} · ${summary.role}` : 'Raun Loyalty Module'
+          summary
+            ? `${summary.merchant.name} · ${summary.role}`
+            : t('loyalty.moduleSubtitle')
         }
         right={
           <View style={styles.headerActions}>
@@ -269,11 +269,11 @@ export default function LoyaltyHub({ navigation }: Props) {
               onPress={() =>
                 navigation.navigate('LoyaltyWebPortal', {
                   path: '/merchant',
-                  title: 'Merchant Web Portal',
+                  title: t('home.merchantWebPortal'),
                 })
               }
               style={styles.headerBtn}
-              accessibilityLabel="Open web portal"
+              accessibilityLabel={t('loyalty.openWebPortal')}
             >
               <Globe size={18} color="#FFFFFF" />
             </TouchableOpacity>
@@ -281,7 +281,7 @@ export default function LoyaltyHub({ navigation }: Props) {
               <TouchableOpacity
                 onPress={handleDisconnect}
                 style={styles.headerBtn}
-                accessibilityLabel="Disconnect loyalty"
+                accessibilityLabel={t('common.logout')}
               >
                 <LogOut size={17} color="#FFFFFF" />
               </TouchableOpacity>
@@ -305,33 +305,28 @@ export default function LoyaltyHub({ navigation }: Props) {
           <View style={styles.card}>
             <View style={styles.cardTitleRow}>
               <QrCode size={20} color={colors.primary} />
-              <Text style={styles.cardTitle}>
-                Connect Your Loyalty Merchant Account
-              </Text>
+              <Text style={styles.cardTitle}>{t('loyalty.connectTitle')}</Text>
             </View>
-            <Text style={styles.muted}>
-              Sign in with your merchant mobile number to scan customer QRs,
-              manage programs, campaigns, and view loyalty analytics.
-            </Text>
+            <Text style={styles.muted}>{t('loyalty.connectDesc')}</Text>
 
-            <Text style={styles.inputLabel}>Mobile Number</Text>
+            <Text style={styles.inputLabel}>{t('login.mobileLabel')}</Text>
             <TextInput
               style={styles.input}
               value={phone}
               onChangeText={setPhone}
-              placeholder="e.g. 7000101"
+              placeholder="7000101"
               placeholderTextColor={colors.placeholder}
               keyboardType="phone-pad"
             />
 
             {otpSent ? (
               <>
-                <Text style={styles.inputLabel}>One-Time Code (OTP)</Text>
+                <Text style={styles.inputLabel}>{t('loyalty.otpLabel')}</Text>
                 <TextInput
                   style={styles.input}
                   value={otp}
                   onChangeText={setOtp}
-                  placeholder="Enter OTP code"
+                  placeholder={t('loyalty.otpPh')}
                   placeholderTextColor={colors.placeholder}
                   keyboardType="number-pad"
                 />
@@ -343,7 +338,9 @@ export default function LoyaltyHub({ navigation }: Props) {
                   {authBusy ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Verify & Connect</Text>
+                    <Text style={styles.primaryBtnText}>
+                      {t('loyalty.verifyConnect')}
+                    </Text>
                   )}
                 </TouchableOpacity>
               </>
@@ -356,7 +353,9 @@ export default function LoyaltyHub({ navigation }: Props) {
                 {authBusy ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Quick Connect</Text>
+                  <Text style={styles.primaryBtnText}>
+                    {t('loyalty.quickConnect')}
+                  </Text>
                 )}
               </TouchableOpacity>
             )}
@@ -366,7 +365,7 @@ export default function LoyaltyHub({ navigation }: Props) {
               onPress={() => setShowUrlEdit(v => !v)}
             >
               <Text style={styles.linkText}>
-                {showUrlEdit ? 'Hide Server URL' : `Server: ${portalUrl}`}
+                {showUrlEdit ? t('loyalty.hideServer') : `Server: ${portalUrl}`}
               </Text>
             </TouchableOpacity>
 
@@ -384,11 +383,13 @@ export default function LoyaltyHub({ navigation }: Props) {
                   style={styles.outlineBtn}
                   onPress={() => {
                     setPortalUrl(urlInput);
-                    showToast('Loyalty server URL updated.', 'success');
+                    showToast(t('loyalty.serverUrlUpdated'), 'success');
                     setShowUrlEdit(false);
                   }}
                 >
-                  <Text style={styles.outlineBtnText}>Save URL</Text>
+                  <Text style={styles.outlineBtnText}>
+                    {t('loyalty.saveUrl')}
+                  </Text>
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -398,13 +399,13 @@ export default function LoyaltyHub({ navigation }: Props) {
               onPress={() =>
                 navigation.navigate('LoyaltyWebPortal', {
                   path: '/merchant',
-                  title: 'Merchant Web Portal',
+                  title: t('home.merchantWebPortal'),
                 })
               }
             >
               <Globe size={16} color={colors.primary} />
               <Text style={styles.outlineBtnText}>
-                Open Full Web Portal Directly
+                {t('loyalty.openDirect')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -419,18 +420,20 @@ export default function LoyaltyHub({ navigation }: Props) {
               style={styles.primaryBtn}
               onPress={() => loadSummary()}
             >
-              <Text style={styles.primaryBtnText}>Retry</Text>
+              <Text style={styles.primaryBtnText}>{t('common.retry')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.outlineBtn}
               onPress={() =>
                 navigation.navigate('LoyaltyWebPortal', {
                   path: '/merchant',
-                  title: 'Merchant Web Portal',
+                  title: t('home.merchantWebPortal'),
                 })
               }
             >
-              <Text style={styles.outlineBtnText}>Open Web Portal</Text>
+              <Text style={styles.outlineBtnText}>
+                {t('loyalty.openWebPortal')}
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -473,13 +476,15 @@ export default function LoyaltyHub({ navigation }: Props) {
               <View style={styles.subBanner}>
                 <View>
                   <Text style={styles.subTitle}>
-                    {summary.subscription.planName || 'Loyalty Subscription'}
+                    {summary.subscription.planName || t('loyalty.subDefault')}
                   </Text>
                   <Text style={styles.muted}>
-                    {summary.stats.activePrograms} active program(s) ·{' '}
-                    {summary.merchant.coalitionPartner
-                      ? 'Raun Points Partner'
-                      : 'Standard Merchant'}
+                    {t('loyalty.activeProgsPartner', {
+                      count: summary.stats.activePrograms,
+                      tier: summary.merchant.coalitionPartner
+                        ? t('loyalty.raunPartner')
+                        : t('loyalty.standardMerchant'),
+                    })}
                   </Text>
                 </View>
                 <View
@@ -507,8 +512,12 @@ export default function LoyaltyHub({ navigation }: Props) {
                   onPress={() => navigation.navigate('LoyaltyScan')}
                 >
                   <ScanLine size={20} color="#FFFFFF" />
-                  <Text style={styles.quickBtnTitle}>Scan & Verify</Text>
-                  <Text style={styles.quickBtnSub}>Award or redeem</Text>
+                  <Text style={styles.quickBtnTitle}>
+                    {t('home.scanVerify')}
+                  </Text>
+                  <Text style={styles.quickBtnSub}>
+                    {t('loyalty.awardOrRedeem')}
+                  </Text>
                 </TouchableOpacity>
               ) : null}
               {canCustomers ? (
@@ -517,8 +526,12 @@ export default function LoyaltyHub({ navigation }: Props) {
                   onPress={() => navigation.navigate('LoyaltyCustomers')}
                 >
                   <Users size={20} color="#FFFFFF" />
-                  <Text style={styles.quickBtnTitle}>Customers</Text>
-                  <Text style={styles.quickBtnSub}>Balances & tiers</Text>
+                  <Text style={styles.quickBtnTitle}>
+                    {t('home.customers')}
+                  </Text>
+                  <Text style={styles.quickBtnSub}>
+                    {t('loyalty.balancesTiers')}
+                  </Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -526,79 +539,90 @@ export default function LoyaltyHub({ navigation }: Props) {
             {summary ? (
               <View style={styles.statsGrid}>
                 <StatBox
-                  label="Total Members"
+                  label={t('home.totalMembers').replace('\n', ' ')}
                   value={String(summary.stats.totalMembers)}
                 />
                 <StatBox
-                  label="Active (30d)"
+                  label={t('loyalty.active30Header')}
                   value={String(summary.stats.activeMembers)}
                 />
                 <StatBox
-                  label="Points Issued"
+                  label={t('home.pointsIssued').replace('\n', ' ')}
                   value={String(summary.stats.pointsIssued)}
                 />
                 <StatBox
-                  label="Stamps Issued"
+                  label={t('home.stampsCount', { count: '' }).trim()}
                   value={String(summary.stats.stampsIssued)}
                 />
                 <StatBox
-                  label="Redeemed"
+                  label={t('loyalty.redeemedHeader')}
                   value={String(summary.stats.rewardsRedeemed)}
                 />
                 <StatBox
-                  label="New Members"
+                  label={t('loyalty.newMembersHeader')}
                   value={String(summary.stats.newMembers)}
                 />
               </View>
             ) : null}
 
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Manage on Web Portal</Text>
+              <Text style={styles.sectionTitle}>
+                {t('loyalty.managePortal')}
+              </Text>
               <View style={styles.portalGrid}>
-                {visiblePortalActions.map(({ label, path, Icon }) => (
-                  <TouchableOpacity
-                    key={path}
-                    style={styles.portalTile}
-                    onPress={() =>
-                      navigation.navigate('LoyaltyWebPortal', {
-                        path,
-                        title: label,
-                      })
-                    }
-                  >
-                    <View style={styles.portalIcon}>
-                      <Icon size={18} color={colors.primary} />
-                    </View>
-                    <Text style={styles.portalLabel}>{label}</Text>
-                  </TouchableOpacity>
-                ))}
+                {visiblePortalActions.map(({ labelKey, path, Icon }) => {
+                  const label = t(labelKey);
+                  return (
+                    <TouchableOpacity
+                      key={path}
+                      style={styles.portalTile}
+                      onPress={() =>
+                        navigation.navigate('LoyaltyWebPortal', {
+                          path,
+                          title: label,
+                        })
+                      }
+                    >
+                      <View style={styles.portalIcon}>
+                        <Icon size={18} color={colors.primary} />
+                      </View>
+                      <Text style={styles.portalLabel}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 
             {summary && summary.recentTransactions.length > 0 ? (
               <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Recent Loyalty Activity</Text>
-                {summary.recentTransactions.map(t => (
-                  <View key={t.id} style={styles.txRow}>
+                <Text style={styles.sectionTitle}>
+                  {t('home.recentActivity')}
+                </Text>
+                {summary.recentTransactions.map(tx => (
+                  <View key={tx.id} style={styles.txRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.txCustomer}>{t.customerName}</Text>
+                      <Text style={styles.txCustomer}>{tx.customerName}</Text>
                       <Text style={styles.muted}>
-                        {t.programName} · {formatTxDelta(t)}
-                        {t.rewardName ? ` · ${t.rewardName}` : ''}
+                        {tx.programName} · {formatTxDelta(tx)}
+                        {tx.rewardName ? ` · ${tx.rewardName}` : ''}
                       </Text>
                     </View>
                     {canReverse &&
-                    !t.reversed &&
-                    ['EARN', 'REDEEM', 'VOUCHER_REDEEMED'].includes(t.type) ? (
+                    !tx.reversed &&
+                    ['EARN', 'REDEEM', 'VOUCHER_REDEEMED'].includes(tx.type) ? (
                       <TouchableOpacity
                         style={styles.reverseBtn}
-                        onPress={() => handleReverse(t.id)}
+                        onPress={() => handleReverse(tx.id)}
                       >
                         <RotateCcw size={13} color={colors.error} />
-                        <Text style={styles.reverseText}>Reverse</Text>
+                        <Text style={styles.reverseText}>
+                          {t('loyalty.reverseBtn')}
+                        </Text>
                       </TouchableOpacity>
-                    ) : t.reversed ? (
-                      <Text style={styles.reversedTag}>Reversed</Text>
+                    ) : tx.reversed ? (
+                      <Text style={styles.reversedTag}>
+                        {t('home.reversed')}
+                      </Text>
                     ) : null}
                   </View>
                 ))}

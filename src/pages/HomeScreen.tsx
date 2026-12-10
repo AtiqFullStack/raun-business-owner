@@ -37,6 +37,8 @@ import {
 import type { MainTabParamList } from '../routes/TabNavigation';
 import { colors } from '../styles/theme';
 import Logo from '../assets/svg/Logo.svg';
+import { useT } from '../i18n';
+import { LanguagePill } from '../components/LanguageSwitcher';
 
 function OptionalIcon({
   Icon,
@@ -83,6 +85,7 @@ function getInitials(name: string) {
 const AVATAR_TINTS = ['#E7D1DF', '#FFF0C9', '#D6E5E8', '#DDF3F0'];
 
 function BusinessHomeScreen() {
+  const { t, language } = useT();
   const insets = useSafeAreaInsets();
   const navigation =
     useNavigation<BottomTabNavigationProp<MainTabParamList>>();
@@ -135,68 +138,68 @@ function BusinessHomeScreen() {
 
   const stats = [
     {
-      label: 'Total\nMembers',
+      label: t('home.totalMembers'),
       value: loyaltySummary ? String(loyaltySummary.stats.totalMembers) : '--',
       hint: loyaltySummary
-        ? `${loyaltySummary.stats.activeMembers} active (30d)`
-        : 'Not connected',
+        ? t('home.active30d', { count: loyaltySummary.stats.activeMembers })
+        : t('home.notConnected'),
       accent: false,
     },
     {
-      label: 'Points\nIssued',
+      label: t('home.pointsIssued'),
       value: loyaltySummary ? String(loyaltySummary.stats.pointsIssued) : '--',
       hint: loyaltySummary
-        ? `${loyaltySummary.stats.stampsIssued} stamps`
-        : '30 days',
+        ? t('home.stampsCount', { count: loyaltySummary.stats.stampsIssued })
+        : t('home.days30'),
       accent: true,
     },
     {
-      label: 'Rewards\nRedeemed',
+      label: t('home.rewardsRedeemed'),
       value: loyaltySummary
         ? String(loyaltySummary.stats.rewardsRedeemed)
         : '--',
       hint: loyaltySummary
-        ? `${loyaltySummary.stats.activePrograms} program(s)`
-        : '30 days',
+        ? t('home.programsCount', { count: loyaltySummary.stats.activePrograms })
+        : t('home.days30'),
       accent: false,
     },
   ];
 
   const shortcuts = [
     {
-      label: 'Programs',
+      label: t('home.programs'),
       Icon: Gift,
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
-          params: { path: '/merchant/programs', title: 'Loyalty Programs' },
+          params: { path: '/merchant/programs', title: t('web.path.programs') },
         }),
     },
     {
-      label: 'Campaigns',
+      label: t('home.campaigns'),
       Icon: Megaphone,
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
-          params: { path: '/merchant/campaigns', title: 'Campaigns' },
+          params: { path: '/merchant/campaigns', title: t('web.path.campaigns') },
         }),
     },
     {
-      label: 'Staff',
+      label: t('home.staff'),
       Icon: UserCog,
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
-          params: { path: '/merchant/staff', title: 'Staff & Roles' },
+          params: { path: '/merchant/staff', title: t('web.path.staff') },
         }),
     },
     {
-      label: 'Billing',
+      label: t('home.billing'),
       Icon: CreditCard,
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
-          params: { path: '/merchant/subscription', title: 'Subscription' },
+          params: { path: '/merchant/subscription', title: t('web.path.subscription') },
         }),
     },
   ];
@@ -225,11 +228,12 @@ function BusinessHomeScreen() {
           </View>
 
           <View style={styles.actions}>
+            <LanguagePill light style={{ marginRight: 4 }} />
             <TouchableOpacity
               style={styles.iconButton}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Log out"
+              accessibilityLabel={t('common.logout')}
               onPress={handleLogout}
             >
               <LogOut size={18} color="#FFFFFF" strokeWidth={1.8} />
@@ -237,7 +241,7 @@ function BusinessHomeScreen() {
             <TouchableOpacity
               style={styles.iconButton}
               activeOpacity={0.7}
-              accessibilityLabel="Notifications"
+              accessibilityLabel={t('tabs.notifications')}
               onPress={() => navigation.navigate('Notification')}
             >
               <Bell size={18} color="#FFFFFF" strokeWidth={1.8} />
@@ -248,15 +252,15 @@ function BusinessHomeScreen() {
 
         <View style={styles.greeting}>
           <Text style={styles.greetingText}>
-            Hello,{' '}
+            {t('home.hello')}{' '}
             <Text style={styles.greetingName}>
-              {userName?.split(' ')[0] || 'Owner'}
+              {userName?.split(' ')[0] || t('home.ownerFallback')}
             </Text>
           </Text>
           <Text style={styles.greetingSubtitle}>
             {loyaltySummary
               ? `${loyaltySummary.merchant.name} · ${loyaltySummary.subscription.state}`
-              : 'Manage your business & Raun Digital Loyalty'}
+              : t('home.manageSub')}
           </Text>
         </View>
       </View>
@@ -299,13 +303,16 @@ function BusinessHomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.loyaltyTitle}>
                 {loyaltySummary
-                  ? `${loyaltySummary.merchant.name} · Loyalty`
-                  : 'Raun Digital Loyalty'}
+                  ? `${loyaltySummary.merchant.name} · ${t('tabs.loyalty')}`
+                  : t('home.loyaltyBannerTitle')}
               </Text>
               <Text style={styles.loyaltySub}>
                 {loyaltySummary
-                  ? `${loyaltySummary.stats.newMembers} new members this month · ${loyaltySummary.role}`
-                  : 'Connect your loyalty account to scan QRs, award points & manage campaigns.'}
+                  ? t('home.loyaltyBannerSub', {
+                      count: loyaltySummary.stats.newMembers,
+                      role: loyaltySummary.role,
+                    })
+                  : t('home.loyaltyBannerDesc')}
               </Text>
             </View>
           </View>
@@ -320,7 +327,7 @@ function BusinessHomeScreen() {
             >
               <OptionalIcon Icon={ScanLine} size={14} color="#FFFFFF" />
               <Text style={styles.loyaltyPrimaryText}>
-                {loyaltySummary ? 'Scan & Verify' : 'Connect Loyalty'}
+                {loyaltySummary ? t('home.scanVerify') : t('home.connectLoyalty')}
               </Text>
             </TouchableOpacity>
             {loyaltySummary ? (
@@ -331,7 +338,7 @@ function BusinessHomeScreen() {
                 }
               >
                 <OptionalIcon Icon={Users} size={14} color={colors.primary} />
-                <Text style={styles.loyaltyOutlineText}>Customers</Text>
+                <Text style={styles.loyaltyOutlineText}>{t('home.customers')}</Text>
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
@@ -339,17 +346,17 @@ function BusinessHomeScreen() {
               onPress={() =>
                 navigation.navigate('Loyalty', {
                   screen: 'LoyaltyWebPortal',
-                  params: { path: '/merchant', title: 'Merchant Web Portal' },
+                  params: { path: '/merchant', title: t('home.merchantWebPortal') },
                 })
               }
             >
               <OptionalIcon Icon={Globe} size={14} color={colors.primary} />
-              <Text style={styles.loyaltyOutlineText}>Portal</Text>
+              <Text style={styles.loyaltyOutlineText}>{t('home.portal')}</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <Text style={styles.sectionTitle}>{t('home.quickActions')}</Text>
         <View style={styles.shortcutRow}>
           {shortcuts.map(({ label, Icon, onPress }) => (
             <TouchableOpacity
@@ -366,7 +373,7 @@ function BusinessHomeScreen() {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Recent Loyalty Activity</Text>
+        <Text style={styles.sectionTitle}>{t('home.recentActivity')}</Text>
         <View style={styles.listCard}>
           {loading && !loyaltySummary ? (
             <View style={styles.emptyBox}>
@@ -394,8 +401,10 @@ function BusinessHomeScreen() {
                 </View>
                 <Text style={styles.timeText}>
                   {tx.reversed
-                    ? 'Reversed'
-                    : new Date(tx.createdAt).toLocaleDateString()}
+                    ? t('home.reversed')
+                    : new Date(tx.createdAt).toLocaleDateString(
+                        language === 'ms' ? 'ms-MY' : 'en-US',
+                      )}
                 </Text>
               </View>
             ))
@@ -403,8 +412,8 @@ function BusinessHomeScreen() {
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>
                 {loyaltySummary
-                  ? 'No loyalty transactions yet. Scan a customer QR to get started.'
-                  : 'Connect your loyalty account above to view live customer activity.'}
+                  ? t('home.noTxsConnected')
+                  : t('home.noTxsDisconnected')}
               </Text>
             </View>
           )}

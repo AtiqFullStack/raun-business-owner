@@ -46,8 +46,10 @@ import { bookingError } from '../hooks/useDemandBookings';
 import BookingActions from '../components/demand/BookingActions';
 import { useAuth } from '../store/useAuth';
 import { socket } from '../services/socketService';
+import { useT } from '../i18n';
 type Props = NativeStackScreenProps<BookingStackParamList, 'BookingDetails'>;
 export default function BookingDetailsScreen({ navigation, route }: Props) {
+  const { t, language } = useT();
   const { getBooking } = useDemandBookingService();
   const ownerId = useAuth(state => state.user?.id);
   const [booking, setBooking] = useState<DemandBooking | null>(null),
@@ -98,7 +100,7 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
   const customerName =
     booking?.customer?.name ||
     booking?.serviceAddress.contactName ||
-    'Customer';
+    t('demand.customer');
   const phone =
     booking?.customer?.phoneNumber || booking?.serviceAddress.phoneNumber;
   const photo = getImageUrl(booking?.customer?.profilePhoto);
@@ -106,7 +108,7 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
   useEffect(() => setPhotoFailed(false), [photo]);
   const open = (url: string) =>
     Linking.openURL(url).catch(() =>
-      useToast.getState().showToast('Unable to open this app.', 'error'),
+      useToast.getState().showToast(t('booking.unableOpenApp'), 'error'),
     );
   const time = booking ? new Date(booking.scheduledAt) : null;
   const hourly =
@@ -145,7 +147,7 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
     <KeyboardWrapper dismissOnTap={false}>
       <View style={styles.screen}>
         <CommonHeader
-          title="Booking Details"
+          title={t('booking.detailsTitle')}
           backgroundColor="#164C48"
           containerStyle={styles.header}
           horizontalPadding={18}
@@ -155,7 +157,7 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
           left={
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('common.back')}
               onPress={() => navigation.goBack()}
               style={styles.back}
             >
@@ -192,7 +194,7 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                   onPress={refresh}
                   style={styles.retry}
                 >
-                  <Text style={styles.link}>Retry</Text>
+                  <Text style={styles.link}>{t('common.retry')}</Text>
                 </Pressable>
               </View>
             )}
@@ -230,17 +232,20 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                     <Wrench size={13} color="#78907D" />
                     <Text style={styles.durationText}>
                       {booking.estimate.durationMinutes >= 60
-                        ? `${booking.estimate.durationMinutes / 60} hour${
-                            booking.estimate.durationMinutes === 60 ? '' : 's'
-                          }`
-                        : `${booking.estimate.durationMinutes} minutes`}{' '}
-                      service
+                        ? t('booking.hoursService', {
+                            count: booking.estimate.durationMinutes / 60,
+                          })
+                        : t('booking.minutesService', {
+                            count: booking.estimate.durationMinutes,
+                          })}
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>Customer</Text>
+                  <Text style={styles.sectionTitle}>
+                    {t('demand.customer')}
+                  </Text>
                   <View style={styles.person}>
                     <View style={styles.avatar}>
                       <Text style={styles.initials}>
@@ -270,17 +275,19 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                       {!!phone && (
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Call customer"
+                          accessibilityLabel={t('booking.call')}
                           onPress={() => open(`tel:${phone}`)}
                           style={styles.contactButton}
                         >
                           <Phone size={16} color="#426C50" />
-                          <Text style={styles.contactLabel}>Call customer</Text>
+                          <Text style={styles.contactLabel}>
+                            {t('booking.call')}
+                          </Text>
                         </Pressable>
                       )}
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Message customer"
+                        accessibilityLabel={t('booking.chat')}
                         onPress={() =>
                           navigate('BookingChat', {
                             orderId: booking.unifiedOrderId || booking._id,
@@ -291,7 +298,9 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                         style={styles.contactButton}
                       >
                         <MessageSquare size={16} color="#426C50" />
-                        <Text style={styles.contactLabel}>Message</Text>
+                        <Text style={styles.contactLabel}>
+                          {t('booking.chat')}
+                        </Text>
                       </Pressable>
                     </View>
                   )}
@@ -300,15 +309,20 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                 <View style={styles.card}>
                   <View style={styles.sectionHeading}>
                     <CalendarDays size={17} color="#5B7A61" />
-                    <Text style={styles.sectionTitle}>Date & Time</Text>
+                    <Text style={styles.sectionTitle}>
+                      {t('booking.dateTime')}
+                    </Text>
                   </View>
                   <Text style={styles.scheduleDate}>
-                    {time?.toLocaleDateString(undefined, {
-                      weekday: 'long',
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
+                    {time?.toLocaleDateString(
+                      language === 'ms' ? 'ms-MY' : undefined,
+                      {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      },
+                    )}
                   </Text>
                   <View style={styles.timeChip}>
                     <Clock3 size={14} color="#5B7A61" />
@@ -319,7 +333,9 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                 <View style={styles.card}>
                   <View style={styles.sectionHeading}>
                     <MapPin size={17} color="#5B7A61" />
-                    <Text style={styles.sectionTitle}>Service location</Text>
+                    <Text style={styles.sectionTitle}>
+                      {t('booking.serviceLocation')}
+                    </Text>
                   </View>
                   <Text style={styles.address}>
                     {booking.serviceAddress.formattedAddress}
@@ -341,7 +357,9 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                     }}
                     style={styles.mapButton}
                   >
-                    <Text style={styles.mapLabel}>View On Map</Text>
+                    <Text style={styles.mapLabel}>
+                      {t('booking.viewOnMap')}
+                    </Text>
                     <ArrowUpRight size={15} color="#C5773C" />
                   </Pressable>
                 </View>
@@ -349,22 +367,26 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                 <View style={styles.card}>
                   <View style={styles.sectionHeading}>
                     <Banknote size={18} color="#5B7A61" />
-                    <Text style={styles.sectionTitle}>Payment summary</Text>
+                    <Text style={styles.sectionTitle}>
+                      {t('booking.paymentSummary')}
+                    </Text>
                   </View>
                   <View style={styles.priceRow}>
-                    <Text style={styles.label}>Service Amount</Text>
+                    <Text style={styles.label}>
+                      {t('booking.serviceAmount')}
+                    </Text>
                     <Text style={styles.priceValue}>{money(hourly)}</Text>
                   </View>
                   {callCharge > 0 && (
                     <View style={styles.priceRow}>
-                      <Text style={styles.label}>Call-out charge</Text>
+                      <Text style={styles.label}>{t('booking.callOut')}</Text>
                       <Text style={styles.priceValue}>{money(callCharge)}</Text>
                     </View>
                   )}
                   {minimumAdjustment > 0 && (
                     <View style={styles.priceRow}>
                       <Text style={styles.label}>
-                        Minimum charge adjustment
+                        {t('booking.minAdjustment')}
                       </Text>
                       <Text style={styles.priceValue}>
                         {money(minimumAdjustment)}
@@ -373,26 +395,30 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                   )}
                   {booking.estimate.taxAmount !== undefined && (
                     <View style={styles.priceRow}>
-                      <Text style={styles.label}>Tax</Text>
+                      <Text style={styles.label}>{t('booking.tax')}</Text>
                       <Text style={styles.priceValue}>
                         {money(booking.estimate.taxAmount)}
                       </Text>
                     </View>
                   )}
                   <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>Total Amount</Text>
+                    <Text style={styles.totalLabel}>{t('booking.total')}</Text>
                     <Text style={styles.total}>{bookingAmount(booking)}</Text>
                   </View>
                   <View style={styles.paymentMethod}>
                     <Banknote size={17} color="#6C8972" />
-                    <Text style={styles.paymentLabel}>Cash on service</Text>
+                    <Text style={styles.paymentLabel}>
+                      {t('booking.cashOnService')}
+                    </Text>
                     <Text
                       style={[
                         styles.paymentStatus,
                         booking.paymentStatus === 'paid' && styles.paid,
                       ]}
                     >
-                      {booking.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
+                      {booking.paymentStatus === 'paid'
+                        ? t('booking.paid')
+                        : t('booking.unpaid')}
                     </Text>
                   </View>
                 </View>
@@ -400,18 +426,20 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
                 <View style={styles.noteCard}>
                   <View style={styles.sectionHeading}>
                     <StickyNote size={16} color="#9F835F" />
-                    <Text style={styles.noteTitle}>Customer Note</Text>
+                    <Text style={styles.noteTitle}>
+                      {t('booking.customerNote')}
+                    </Text>
                   </View>
                   <Text style={styles.noteText}>
-                    {booking.notes || 'No special instructions'}
+                    {booking.notes || t('booking.noInstructions')}
                   </Text>
                 </View>
                 {!!cancellationReason && (
                   <View style={styles.cancellation}>
                     <Text style={styles.cancelTitle}>
                       {booking.ownerDecision === 'rejected'
-                        ? 'Decline reason'
-                        : 'Cancellation reason'}
+                        ? t('booking.declineReason')
+                        : t('booking.cancelReason')}
                     </Text>
                     <Text style={styles.cancelText}>{cancellationReason}</Text>
                   </View>

@@ -21,6 +21,7 @@ import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
 import { useToast } from '../../store/useToast';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
+import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyCustomers'>;
 
@@ -42,6 +43,7 @@ function formatBalance(item: MerchantCustomerItem): string {
 }
 
 export default function LoyaltyCustomers({ navigation }: Props) {
+  const { t } = useT();
   const showToast = useToast(s => s.showToast);
   const clearLoyaltySession = useLoyaltyAuth(s => s.clearLoyaltySession);
   const [query, setQuery] = useState('');
@@ -59,7 +61,7 @@ export default function LoyaltyCustomers({ navigation }: Props) {
       } catch (err) {
         if (isLoyaltyUnauthorized(err)) {
           clearLoyaltySession();
-          showToast('Loyalty session expired. Please reconnect.', 'error');
+          showToast(t('loyalty.sessionExpired'), 'error');
           navigation.navigate('LoyaltyHub');
           return;
         }
@@ -68,7 +70,7 @@ export default function LoyaltyCustomers({ navigation }: Props) {
         setLoading(false);
       }
     },
-    [clearLoyaltySession, showToast, navigation],
+    [clearLoyaltySession, showToast, navigation, t],
   );
 
   useEffect(() => {
@@ -82,13 +84,13 @@ export default function LoyaltyCustomers({ navigation }: Props) {
     <View style={styles.screen}>
       <CommonHeader
         useSafeAreaTop
-        title="Loyalty Customers"
-        subtitle="Search by name, phone, or member code"
+        title={t('cust.title')}
+        subtitle={t('cust.subtitle')}
         left={
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.headerBtn}
-            accessibilityLabel="Back"
+            accessibilityLabel={t('common.back')}
           >
             <ArrowLeft size={20} color="#FFFFFF" />
           </TouchableOpacity>
@@ -99,7 +101,7 @@ export default function LoyaltyCustomers({ navigation }: Props) {
         <Search size={16} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search customer or member code..."
+          placeholder={t('cust.searchPh')}
           placeholderTextColor={colors.placeholder}
           value={query}
           onChangeText={setQuery}
@@ -137,7 +139,10 @@ export default function LoyaltyCustomers({ navigation }: Props) {
                 <View style={styles.cardInfo}>
                   <Text style={styles.name}>{item.customerName}</Text>
                   <Text style={styles.meta}>
-                    {item.phone} · Code: {item.memberCode}
+                    {t('cust.codePrefix', {
+                      phone: item.phone,
+                      code: item.memberCode,
+                    })}
                   </Text>
                 </View>
                 <View style={styles.balBadge}>
@@ -154,7 +159,7 @@ export default function LoyaltyCustomers({ navigation }: Props) {
           )}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.emptyText}>No loyalty members found.</Text>
+              <Text style={styles.emptyText}>{t('cust.empty')}</Text>
             </View>
           }
         />

@@ -14,6 +14,7 @@ import Button from '../components/Button';
 import Logo from '../assets/svg/Code/Logo';
 import { navigate } from '../navigation/navigationRef';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { useT } from '../i18n';
 
 type DocItem = {
   id: string;
@@ -30,6 +31,7 @@ const INITIAL_DOCS: DocItem[] = [
 ];
 
 export default function Documents() {
+  const { t } = useT();
   const [docs, setDocs] = useState<DocItem[]>(INITIAL_DOCS);
 
   const pickDocument = async (id: string) => {
@@ -49,7 +51,7 @@ export default function Documents() {
 
   const handleSubmit = () => {
     if (!allUploaded) {
-      Alert.alert('Missing Documents', 'Please upload all required documents before submitting.');
+      Alert.alert(t('onb.docsMissingTitle'), t('onb.docsMissingMsg'));
       return;
     }
     navigate('ProfileUnderReview');
@@ -69,13 +71,11 @@ export default function Documents() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
       >
-        <Text style={styles.stepTitle}>Documents</Text>
-        <Text style={styles.stepSubtitle}>Upload Your Documents</Text>
+        <Text style={styles.stepTitle}>{t('onb.step4Title')}</Text>
+        <Text style={styles.stepSubtitle}>{t('onb.step4Sub')}</Text>
 
         <View style={styles.infoBox}>
-          <Text style={styles.infoText}>
-            📋 All documents are required for verification. Files must be clear and legible (JPG, PNG, or PDF).
-          </Text>
+          <Text style={styles.infoText}>📋 {t('onb.docsInfo')}</Text>
         </View>
 
         {docs.map((doc, index) => (
@@ -106,7 +106,7 @@ export default function Documents() {
                 onPress={() => pickDocument(doc.id)}
               >
                 <Text style={styles.uploadIcon}>⬆️</Text>
-                <Text style={styles.uploadText}>Upload</Text>
+                <Text style={styles.uploadText}>{t('onb.upload')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -123,14 +123,17 @@ export default function Documents() {
             />
           </View>
           <Text style={styles.progressText}>
-            {docs.filter((d) => d.uri).length}/{docs.length} documents uploaded
+            {t('onb.docsCount', {
+              done: docs.filter((d) => d.uri).length,
+              total: docs.length,
+            })}
           </Text>
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
         <Button
-          title="Submit for Review"
+          title={t('onb.submitReview')}
           onPress={handleSubmit}
           style={allUploaded ? { ...styles.btn, ...styles.btnReady } : styles.btn}
         />

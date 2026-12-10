@@ -17,11 +17,13 @@ import KeyboardWrapper from '../components/KeyboardWrapper';
 import { useAuthService } from '../services/authService';
 import { useToast } from '../store/useToast';
 import { NomralleftArrow } from '../assets/svg';
+import { useT } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'otpScreen'>;
 const RESEND_COOLDOWN_SECONDS = 30;
 
 export default function OtpScreen({ navigation, route }: Props) {
+  const { t } = useT();
   const login = useAuth(state => state.login);
   const [otp, setOtp] = useState('');
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -70,7 +72,7 @@ export default function OtpScreen({ navigation, route }: Props) {
       const displayName =
         `${profileDetails.firstName} ${profileDetails.lastName}`.trim() ||
         user.fullPhoneNumber;
-      showToast(response.message || 'OTP verified successfully.', 'success');
+      showToast(response.message || t('otp.verified'), 'success');
 
       login(
         {
@@ -91,7 +93,7 @@ export default function OtpScreen({ navigation, route }: Props) {
       const message =
         err && typeof err === 'object' && 'message' in err
           ? String(err.message)
-          : 'Failed to verify OTP.';
+          : t('otp.failedVerify');
       showToast(message, 'error');
     }
   };
@@ -109,12 +111,12 @@ export default function OtpScreen({ navigation, route }: Props) {
         phoneNumber,
       });
       setResendSeconds(RESEND_COOLDOWN_SECONDS);
-      showToast(response.message || 'OTP resent successfully.', 'success');
+      showToast(response.message || t('otp.resent'), 'success');
     } catch (err) {
       const message =
         err && typeof err === 'object' && 'message' in err
           ? String(err.message)
-          : 'Failed to resend OTP.';
+          : t('otp.failedResend');
       showToast(message, 'error');
     }
   };
@@ -141,10 +143,8 @@ export default function OtpScreen({ navigation, route }: Props) {
         </View>
 
         <View style={styles.content}>
-          <Text style={styles.title}>OTP Verification</Text>
-          <Text style={styles.message}>
-            Enter the verification code we just sent to your number
-          </Text>
+          <Text style={styles.title}>{t('otp.title')}</Text>
+          <Text style={styles.message}>{t('otp.subtitle')}</Text>
           <Text style={styles.phoneText}>{maskedPhone}</Text>
 
           <OtpInput
@@ -171,7 +171,7 @@ export default function OtpScreen({ navigation, route }: Props) {
           />
 
           <View style={styles.resendRow}>
-            <Text style={styles.resendText}>{"Didn't receive code?"}</Text>
+            <Text style={styles.resendText}>{t('otp.didNotReceive')}</Text>
             <Pressable
               disabled={loading || resendSeconds > 0}
               onPress={handleResend}
@@ -182,7 +182,9 @@ export default function OtpScreen({ navigation, route }: Props) {
                   (loading || resendSeconds > 0) && styles.resendLinkDisabled,
                 ]}
               >
-                {resendSeconds > 0 ? ` Resend in ${resendSeconds}s` : ' Resend'}
+                {resendSeconds > 0
+                  ? ` ${t('otp.resendIn', { sec: resendSeconds })}`
+                  : ` ${t('otp.resend')}`}
               </Text>
             </Pressable>
           </View>
@@ -201,7 +203,7 @@ export default function OtpScreen({ navigation, route }: Props) {
           {loading ? (
             <ActivityIndicator color={colors.textLight} />
           ) : (
-            <Text style={styles.verifyText}>Verify</Text>
+            <Text style={styles.verifyText}>{t('otp.verify')}</Text>
           )}
         </Pressable>
       </View>

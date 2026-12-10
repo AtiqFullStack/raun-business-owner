@@ -36,6 +36,8 @@ import { colors } from '../styles/theme';
 
 import RightArrow from '../assets/svg/Code/RightArrow';
 import getImageUrl from '../utils/urlConvertor';
+import { useT } from '../i18n';
+import { LanguageRow } from '../components/LanguageSwitcher';
 
 type MenuItem = {
   label: string;
@@ -50,6 +52,7 @@ type IconProps = {
 };
 
 function BusinessProfile() {
+  const { t } = useT();
   const navigation =
     useNavigation<NativeStackNavigationProp<AccountStackParamList>>();
   const user = useAuth(state => state.user);
@@ -81,7 +84,7 @@ function BusinessProfile() {
     <View style={styles.screen}>
       <CommonHeader
         useSafeAreaTop
-        title="Profile"
+        title={t('profile.title')}
         bottomPadding={18}
         horizontalPadding={14}
         topPadding={12}
@@ -92,7 +95,7 @@ function BusinessProfile() {
             onPress={handleLogout}
             style={styles.headerLogoutBtn}
             accessibilityRole="button"
-            accessibilityLabel="Logout"
+            accessibilityLabel={t('common.logout')}
           >
             <LogOut size={18} color="#FFFFFF" />
           </TouchableOpacity>
@@ -128,18 +131,18 @@ function BusinessProfile() {
               onPress={() => navigation.navigate('EditProfile')}
               style={styles.editButton}
             >
-              <Text style={styles.editText}>Edit Profile</Text>
+              <Text style={styles.editText}>{t('profile.editProfile')}</Text>
               <RightArrow />
             </TouchableOpacity>
           </View>
         </View>
 
-        <Text style={styles.sectionLabel}>Loyalty & Web Portal</Text>
+        <Text style={styles.sectionLabel}>{t('profile.loyaltySection')}</Text>
 
         <View style={[styles.menuCard, { marginBottom: 14 }]}>
           {[
             {
-              label: 'Loyalty Hub',
+              label: t('profile.loyaltyHub'),
               icon: <QrCode size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
@@ -147,7 +150,7 @@ function BusinessProfile() {
                   ?.navigate('Loyalty', { screen: 'LoyaltyHub' }),
             },
             {
-              label: 'Scan & Verify Customer',
+              label: t('profile.scanVerifyCust'),
               icon: <QrCode size={16} color={colors.secondary} />,
               onPress: () =>
                 navigation
@@ -155,7 +158,7 @@ function BusinessProfile() {
                   ?.navigate('Loyalty', { screen: 'LoyaltyScan' }),
             },
             {
-              label: 'Loyalty Programs & Rewards',
+              label: t('profile.loyaltyPrograms'),
               icon: <Gift size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
@@ -164,23 +167,23 @@ function BusinessProfile() {
                     screen: 'LoyaltyWebPortal',
                     params: {
                       path: '/merchant/programs',
-                      title: 'Loyalty Programs',
+                      title: t('web.path.programs'),
                     },
                   }),
             },
             {
-              label: 'Campaigns & Offers',
+              label: t('profile.campaignsOffers'),
               icon: <Megaphone size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
                   ?.navigate('Loyalty', {
                     screen: 'LoyaltyWebPortal',
-                    params: { path: '/merchant/campaigns', title: 'Campaigns' },
+                    params: { path: '/merchant/campaigns', title: t('web.path.campaigns') },
                   }),
             },
             {
-              label: 'Loyalty Customers',
+              label: t('profile.loyaltyCustomers'),
               icon: <Users size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
@@ -188,18 +191,18 @@ function BusinessProfile() {
                   ?.navigate('Loyalty', { screen: 'LoyaltyCustomers' }),
             },
             {
-              label: 'Staff & Branches',
+              label: t('profile.staffBranches'),
               icon: <Building2 size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
                   ?.navigate('Loyalty', {
                     screen: 'LoyaltyWebPortal',
-                    params: { path: '/merchant/staff', title: 'Staff & Roles' },
+                    params: { path: '/merchant/staff', title: t('web.path.staff') },
                   }),
             },
             {
-              label: 'Subscription & Billing',
+              label: t('profile.subscriptionBilling'),
               icon: <CreditCard size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
@@ -208,12 +211,12 @@ function BusinessProfile() {
                     screen: 'LoyaltyWebPortal',
                     params: {
                       path: '/merchant/subscription',
-                      title: 'Subscription',
+                      title: t('web.path.subscription'),
                     },
                   }),
             },
             {
-              label: 'Raun Points Settlement',
+              label: t('profile.settlement'),
               icon: <Coins size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
@@ -222,12 +225,12 @@ function BusinessProfile() {
                     screen: 'LoyaltyWebPortal',
                     params: {
                       path: '/merchant/settlement',
-                      title: 'Raun Points',
+                      title: t('web.path.settlement'),
                     },
                   }),
             },
             {
-              label: 'Open Full Web Portal',
+              label: t('profile.openWebPortal'),
               icon: <Globe size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
@@ -236,7 +239,7 @@ function BusinessProfile() {
                     screen: 'LoyaltyWebPortal',
                     params: {
                       path: '/merchant',
-                      title: 'Merchant Web Portal',
+                      title: t('home.merchantWebPortal'),
                     },
                   }),
             },
@@ -249,12 +252,18 @@ function BusinessProfile() {
           ))}
         </View>
 
-        <Text style={styles.sectionLabel}>Account</Text>
+        <Text style={styles.sectionLabel}>{t('profile.preferences')}</Text>
+
+        <View style={[styles.menuCard, { marginBottom: 14 }]}>
+          <LanguageRow />
+        </View>
+
+        <Text style={styles.sectionLabel}>{t('profile.account')}</Text>
 
         <View style={styles.menuCard}>
           <MenuRow
             item={{
-              label: 'Logout',
+              label: t('common.logout'),
               danger: true,
               icon: <LogoutIcon color={colors.primary} />,
               onPress: handleLogout,

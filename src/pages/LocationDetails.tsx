@@ -4,8 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  Platform,
 } from 'react-native';
 import { colors } from '../styles/theme';
 import { vw } from '../utils/responsive';
@@ -14,8 +12,10 @@ import InputText from '../components/InputText';
 import Logo from '../assets/svg/Code/Logo';
 import { navigate } from '../navigation/navigationRef';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
+import { useT } from '../i18n';
 
 export default function LocationDetails() {
+  const { t } = useT();
   const [address, setAddress] = useState('');
   const [area, setArea] = useState('');
   const [city, setCity] = useState('');
@@ -48,20 +48,20 @@ export default function LocationDetails() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
       >
-        <Text style={styles.stepTitle}>Location Details</Text>
-        <Text style={styles.stepSubtitle}>Where is your business located</Text>
+        <Text style={styles.stepTitle}>{t('onb.step2Title')}</Text>
+        <Text style={styles.stepSubtitle}>{t('onb.step2Sub')}</Text>
 
         <InputText
-          label="Address"
-          placeholder="Enter complete address"
+          label={t('onb.address')}
+          placeholder={t('onb.addressPh')}
           value={address}
           onChangeText={setAddress}
           containerStyle={styles.input}
           multiline
         />
         <InputText
-          label="Area / Locality"
-          placeholder="Enter area or locality"
+          label={t('onb.area')}
+          placeholder={t('onb.areaPh')}
           value={area}
           onChangeText={setArea}
           containerStyle={styles.input}
@@ -69,15 +69,15 @@ export default function LocationDetails() {
 
         <View style={styles.row}>
           <InputText
-            label="City"
-            placeholder="City"
+            label={t('onb.city')}
+            placeholder={t('onb.city')}
             value={city}
             onChangeText={setCity}
             containerStyle={{ marginBottom: 12, flex: 1 }}
           />
           <InputText
-            label="Pin Code"
-            placeholder="Pin Code"
+            label={t('onb.pinCode')}
+            placeholder={t('onb.pinCode')}
             value={pinCode}
             onChangeText={setPinCode}
             keyboardType="number-pad"
@@ -86,15 +86,15 @@ export default function LocationDetails() {
         </View>
 
         <InputText
-          label="State"
-          placeholder="State"
+          label={t('onb.state')}
+          placeholder={t('onb.state')}
           value={state}
           onChangeText={setState}
           containerStyle={styles.input}
         />
 
         {/* Map */}
-        <Text style={styles.fieldLabel}>Pin your Location</Text>
+        <Text style={styles.fieldLabel}>{t('onb.pinLocation')}</Text>
         <View style={styles.mapContainer}>
           <MapView
             provider={PROVIDER_DEFAULT}
@@ -115,14 +115,14 @@ export default function LocationDetails() {
             />
           </MapView>
           <View style={styles.mapOverlayBadge}>
-            <Text style={styles.mapOverlayText}>Drag to adjust</Text>
+            <Text style={styles.mapOverlayText}>{t('onb.dragAdjust')}</Text>
           </View>
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
         <Button
-          title="Continue"
+          title={t('common.continue')}
           onPress={() => navigate('BusinessHours')}
           style={styles.btn}
         />

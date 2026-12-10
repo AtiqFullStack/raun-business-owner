@@ -33,23 +33,25 @@ import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
 import { useToast } from '../../store/useToast';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
+import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyScan'>;
 
 export default function LoyaltyScan({ navigation, route }: Props) {
+  const { t } = useT();
   const showToast = useToast(s => s.showToast);
   const clearLoyaltySession = useLoyaltyAuth(s => s.clearLoyaltySession);
   const handleApiError = useCallback(
     (err: unknown) => {
       if (isLoyaltyUnauthorized(err)) {
         clearLoyaltySession();
-        showToast('Loyalty session expired. Please reconnect.', 'error');
+        showToast(t('loyalty.sessionExpired'), 'error');
         navigation.navigate('LoyaltyHub');
         return;
       }
       showToast(extractLoyaltyError(err), 'error');
     },
-    [clearLoyaltySession, showToast, navigation],
+    [clearLoyaltySession, showToast, navigation, t],
   );
   const initialCode = route.params?.initialCode ?? '';
   const [code, setCode] = useState(initialCode);
@@ -91,7 +93,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
       const bnd = parseFloat(amounts[membershipId] || '0');
       const qty = parseInt(qtys[membershipId] || '1', 10) || 1;
       if (needsAmount && (!Number.isFinite(bnd) || bnd <= 0)) {
-        showToast('Enter purchase amount in BND.', 'error');
+        showToast(t('scan.enterAmount'), 'error');
         return;
       }
       const res = await awardLoyaltyPurchase({
@@ -104,7 +106,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
         res.raunPoints && res.raunPoints > 0
           ? ` (+${res.raunPoints} Raun Points)`
           : '';
-      showToast(`${res.summary || 'Awarded!'}${extra}`, 'success');
+      showToast(`${res.summary || t('scan.awarded')}${extra}`, 'success');
       setAmounts(prev => ({ ...prev, [membershipId]: '' }));
       await runLookup(code);
     } catch (err) {
@@ -118,7 +120,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
     setBusyId(`redeem:${rewardId}`);
     try {
       const res = await redeemLoyaltyReward({ membershipId, rewardId });
-      showToast(res.summary || 'Reward redeemed!', 'success');
+      showToast(res.summary || t('scan.redeemedReward'), 'success');
       await runLookup(code);
     } catch (err) {
       handleApiError(err);
@@ -132,7 +134,10 @@ export default function LoyaltyScan({ navigation, route }: Props) {
     try {
       const res = await redeemLoyaltyVoucher(voucherCode);
       showToast(
-        res.summary || `Redeemed ${res.rewardName ?? 'voucher'}!`,
+        res.summary ||
+          t('scan.redeemedVoucher', {
+            name: res.rewardName ?? t('scan.voucherDefault'),
+          }),
         'success',
       );
       await runLookup(code);
@@ -147,13 +152,13 @@ export default function LoyaltyScan({ navigation, route }: Props) {
     <View style={styles.screen}>
       <CommonHeader
         useSafeAreaTop
-        title="Scan & Verify"
-        subtitle="Member code, voucher code, or camera QR"
+        title={t('scan.title')}
+        subtitle={t('scan.subtitle')}
         left={
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.headerBtn}
-            accessibilityLabel="Back"
+            accessibilityLabel={t('common.back')}
           >
             <ArrowLeft size={20} color="#FFFFFF" />
           </TouchableOpacity>
@@ -163,11 +168,11 @@ export default function LoyaltyScan({ navigation, route }: Props) {
             onPress={() =>
               navigation.navigate('LoyaltyWebPortal', {
                 path: '/merchant/scan',
-                title: 'Camera QR Scanner',
+                title: t('scan.cameraTitle'),
               })
             }
             style={styles.headerBtn}
-            accessibilityLabel="Open camera scanner"
+            accessibilityLabel={t('scan.cameraTitle')}
           >
             <Camera size={18} color="#FFFFFF" />
           </TouchableOpacity>
@@ -180,12 +185,12 @@ export default function LoyaltyScan({ navigation, route }: Props) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.lookupCard}>
-          <Text style={styles.label}>Customer Member Code / Voucher Code</Text>
+          <Text style={styles.label}>{t('scan.codeLabel')}</Text>
           <View style={styles.inputRow}>
             <Search size={16} color={colors.textMuted} />
             <TextInput
               style={styles.input}
-              placeholder="e.g. DEMO2026 or VDEMO2026"
+              placeholder={t('scan.codePh')}
               placeholderTextColor={colors.placeholder}
               value={code}
               onChangeText={setCode}
@@ -203,7 +208,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
               {lookingUp ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.primaryBtnText}>Verify Code</Text>
+                <Text style={styles.primaryBtnText}>{t('scan.verifyBtn')}</Text>
               )}
             </TouchableOpacity>
             <TouchableOpacity
@@ -211,12 +216,12 @@ export default function LoyaltyScan({ navigation, route }: Props) {
               onPress={() =>
                 navigation.navigate('LoyaltyWebPortal', {
                   path: '/merchant/scan',
-                  title: 'Camera QR Scanner',
+                  title: t('scan.cameraTitle'),
                 })
               }
             >
               <Camera size={16} color={colors.primary} />
-              <Text style={styles.outlineBtnText}>Camera QR</Text>
+              <Text style={styles.outlineBtnText}>{t('scan.cameraBtn')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -234,10 +239,13 @@ export default function LoyaltyScan({ navigation, route }: Props) {
               <Text style={styles.cardTitle}>{result.voucher.rewardName}</Text>
             </View>
             <Text style={styles.meta}>
-              Customer: {result.voucher.customerName}
+              {t('scan.customerPrefix', { name: result.voucher.customerName })}
             </Text>
             <Text style={styles.meta}>
-              Code: {result.voucher.code} · Status: {result.voucher.status}
+              {t('scan.codeStatus', {
+                code: result.voucher.code,
+                status: result.voucher.status,
+              })}
             </Text>
             {result.voucher.status === 'ISSUED' ? (
               <TouchableOpacity
@@ -247,8 +255,8 @@ export default function LoyaltyScan({ navigation, route }: Props) {
               >
                 <Text style={styles.primaryBtnText}>
                   {busyId === `voucher:${result.voucher.code}`
-                    ? 'Redeeming...'
-                    : 'Redeem Voucher'}
+                    ? t('scan.redeeming')
+                    : t('scan.redeemVoucher')}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -264,8 +272,10 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                     {result.customer.name}
                   </Text>
                   <Text style={styles.meta}>
-                    {result.customer.phone} · Member Code:{' '}
-                    {result.customer.memberCode}
+                    {t('scan.memberCodeMeta', {
+                      phone: result.customer.phone,
+                      code: result.customer.memberCode,
+                    })}
                   </Text>
                 </View>
                 {result.raunPoints ? (
@@ -283,7 +293,9 @@ export default function LoyaltyScan({ navigation, route }: Props) {
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
                   <Ticket size={17} color={colors.secondary} />
-                  <Text style={styles.cardTitle}>Available Vouchers</Text>
+                  <Text style={styles.cardTitle}>
+                    {t('scan.availableVouchers')}
+                  </Text>
                 </View>
                 {result.vouchers.map(v => (
                   <View key={v.id} style={styles.rewardRow}>
@@ -299,7 +311,9 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                       onPress={() => handleRedeemVoucher(v.code)}
                     >
                       <Text style={styles.smallActionText}>
-                        {busyId === `voucher:${v.code}` ? '...' : 'Redeem'}
+                        {busyId === `voucher:${v.code}`
+                          ? '...'
+                          : t('scan.redeem')}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -309,10 +323,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
 
             {result.memberships.length === 0 ? (
               <View style={styles.card}>
-                <Text style={styles.meta}>
-                  This customer has not joined any of your active loyalty
-                  programs yet.
-                </Text>
+                <Text style={styles.meta}>{t('scan.notJoined')}</Text>
               </View>
             ) : (
               result.memberships.map(m => (
@@ -336,13 +347,13 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                   <View style={styles.awardBox}>
                     <Text style={styles.subLabel}>
                       {m.needsAmount
-                        ? 'Award Purchase (BND)'
-                        : 'Award Purchase / Stamps'}
+                        ? t('scan.awardPurchaseBnd')
+                        : t('scan.awardPurchaseStamps')}
                     </Text>
                     <View style={styles.awardInputs}>
                       <TextInput
                         style={[styles.smallInput, { flex: 1 }]}
-                        placeholder="Amount BND (e.g. 12.50)"
+                        placeholder={t('scan.amountPh')}
                         placeholderTextColor={colors.placeholder}
                         keyboardType="decimal-pad"
                         value={amounts[m.id] ?? ''}
@@ -353,7 +364,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                       {!m.needsAmount ? (
                         <TextInput
                           style={[styles.smallInput, { width: 70 }]}
-                          placeholder="Qty"
+                          placeholder={t('scan.qtyPh')}
                           placeholderTextColor={colors.placeholder}
                           keyboardType="number-pad"
                           value={qtys[m.id] ?? '1'}
@@ -368,7 +379,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                         onPress={() => handleAward(m.id, m.needsAmount)}
                       >
                         <Text style={styles.awardBtnText}>
-                          {busyId === `award:${m.id}` ? '...' : 'Award'}
+                          {busyId === `award:${m.id}` ? '...' : t('scan.award')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -378,7 +389,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                     <View style={styles.rewardsBlock}>
                       <View style={styles.rewardsTitleRow}>
                         <Gift size={14} color={colors.textMuted} />
-                        <Text style={styles.subLabel}>Rewards</Text>
+                        <Text style={styles.subLabel}>{t('scan.rewards')}</Text>
                       </View>
                       {m.rewards.map(r => (
                         <View key={r.id} style={styles.rewardRow}>
@@ -409,7 +420,9 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                                 !r.eligible && { color: colors.textMuted },
                               ]}
                             >
-                              {busyId === `redeem:${r.id}` ? '...' : 'Redeem'}
+                              {busyId === `redeem:${r.id}`
+                                ? '...'
+                                : t('scan.redeem')}
                             </Text>
                           </TouchableOpacity>
                         </View>

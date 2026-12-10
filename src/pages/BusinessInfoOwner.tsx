@@ -25,6 +25,7 @@ import { scale, vh } from '../utils/responsive';
 import type { RootStackParamList } from '../navigation';
 import { useAuth } from '../store/useAuth';
 import { useToast } from '../store/useToast';
+import { useT, type TranslationKey } from '../i18n';
 import {
   isApiSuccess,
   useBusinessOwnerService,
@@ -91,24 +92,29 @@ const buildOwnerUser = (owner: BusinessOwner) => ({
   },
 });
 
-const STEP_META: Record<Step, { title: string; subtitle: string }> = {
+const STEP_META: Record<
+  Step,
+  { titleKey: TranslationKey; subtitleKey: TranslationKey }
+> = {
   1: {
-    title: 'Add Business Details',
-    subtitle: 'Basic Information about your business',
+    titleKey: 'onb.step1Title',
+    subtitleKey: 'onb.step1Sub',
   },
   2: {
-    title: 'Location Details',
-    subtitle: 'Where is your business located',
+    titleKey: 'onb.step2Title',
+    subtitleKey: 'onb.step2Sub',
   },
   3: {
-    title: 'Business Hours',
-    subtitle: 'Set Your Business Hours',
+    titleKey: 'onb.step3Title',
+    subtitleKey: 'onb.step3Sub',
   },
   4: {
-    title: 'Documents',
-    subtitle: 'Upload Your Documents',
+    titleKey: 'onb.step4Title',
+    subtitleKey: 'onb.step4Sub',
   },
 };
+
+type Translator = (key: TranslationKey) => string;
 
 const DAYS = [
   'MONDAY',
@@ -138,45 +144,48 @@ const DEFAULT_HOURS: Record<string, DayHours> = {
 
 const isBlank = (value: string) => value.trim() === '';
 
-const validateBusinessDetails = (form: BusinessForm) => {
+const validateBusinessDetails = (form: BusinessForm, t: Translator) => {
   const errors: BusinessFormErrors = {};
 
   if (!form.businessPhoto) {
-    errors.businessPhoto = 'Please upload a business photo.';
+    errors.businessPhoto = t('onb.errPhoto');
   }
   if (isBlank(form.businessName)) {
-    errors.businessName = 'Please enter business name.';
+    errors.businessName = t('onb.errName');
   }
   if (isBlank(form.cuisineType)) {
-    errors.cuisineType = 'Please select cuisine type.';
+    errors.cuisineType = t('onb.errCuisine');
   }
   if (isBlank(form.businessType)) {
-    errors.businessType = 'Please select business type.';
+    errors.businessType = t('onb.errBizType');
   }
 
   return errors;
 };
 
-const validateLocationDetails = (form: LocationForm) => {
+const validateLocationDetails = (form: LocationForm, t: Translator) => {
   const errors: LocationFormErrors = {};
 
   if (isBlank(form.address)) {
-    errors.address = 'Please enter complete address.';
+    errors.address = t('onb.errAddress');
   }
   if (isBlank(form.area)) {
-    errors.area = 'Please enter area.';
+    errors.area = t('onb.errArea');
   }
   if (isBlank(form.city)) {
-    errors.city = 'Please select city.';
+    errors.city = t('onb.errCity');
   }
   if (!form.coordinates) {
-    errors.coordinates = 'Please select an address from Google search.';
+    errors.coordinates = t('onb.errCoords');
   }
 
   return errors;
 };
 
-const validateBusinessHours = (businessHours: Record<string, DayHours>) => {
+const validateBusinessHours = (
+  businessHours: Record<string, DayHours>,
+  t: Translator,
+) => {
   const errors: HoursFormErrors = {};
   const hasOpenDay = DAYS.some(day => businessHours[day].enabled);
 
@@ -188,10 +197,10 @@ const validateBusinessHours = (businessHours: Record<string, DayHours>) => {
     const dayErrors: Partial<Record<'openTime' | 'closeTime', string>> = {};
 
     if (isBlank(dayHours.openTime)) {
-      dayErrors.openTime = 'Opening time required.';
+      dayErrors.openTime = t('onb.errOpenTime');
     }
     if (isBlank(dayHours.closeTime)) {
-      dayErrors.closeTime = 'Closing time required.';
+      dayErrors.closeTime = t('onb.errCloseTime');
     }
 
     if (
@@ -199,7 +208,7 @@ const validateBusinessHours = (businessHours: Record<string, DayHours>) => {
       dayHours.closeTime &&
       dayHours.closeTime <= dayHours.openTime
     ) {
-      dayErrors.closeTime = 'Closing time must be after opening time.';
+      dayErrors.closeTime = t('onb.errCloseAfterOpen');
     }
 
     if (Object.keys(dayErrors).length > 0) {
@@ -209,21 +218,21 @@ const validateBusinessHours = (businessHours: Record<string, DayHours>) => {
 
   return {
     errors,
-    message: hasOpenDay ? '' : 'Please keep at least one business day open.',
+    message: hasOpenDay ? '' : t('onb.errMinOneDay'),
   };
 };
 
-const validateDocuments = (form: DocumentForm) => {
+const validateDocuments = (form: DocumentForm, t: Translator) => {
   const errors: DocumentFormErrors = {};
 
   if (!form.tradeLicense) {
-    errors.tradeLicense = 'Please upload trade license.';
+    errors.tradeLicense = t('onb.errTradeLicense');
   }
   if (!form.fssaiCertificate) {
-    errors.fssaiCertificate = 'Please upload FSSAI certificate.';
+    errors.fssaiCertificate = t('onb.errFssai');
   }
   if (!form.idProof) {
-    errors.idProof = 'Please upload ID proof.';
+    errors.idProof = t('onb.errIdProof');
   }
 
   return errors;
@@ -232,6 +241,7 @@ const validateDocuments = (form: DocumentForm) => {
 const hasErrors = (errors: object) => Object.keys(errors).length > 0;
 
 export default function BusinessInfoOwner({ route }: Props) {
+  const { t } = useT();
   const [currentStep, setCurrentStep] = useState<Step>(
     route.params?.initialStep || 1,
   );
@@ -269,7 +279,7 @@ export default function BusinessInfoOwner({ route }: Props) {
 
         if (!isApiSuccess(response.success) || !response.data) {
           showToast(
-            response.message || 'Unable to load business and cuisine types.',
+            response.message || t('onb.errLoadTypes'),
             'error',
           );
           return;
@@ -291,13 +301,13 @@ export default function BusinessInfoOwner({ route }: Props) {
         const message =
           err && typeof err === 'object' && 'message' in err
             ? String(err.message)
-            : 'Unable to load business and cuisine types.';
+            : t('onb.errLoadTypes');
         showToast(message, 'error');
       }
     };
 
     loadBusinessAndCuisineTypes();
-  }, [getBusinessAndCuisineTypes, showToast]);
+  }, [getBusinessAndCuisineTypes, showToast, t]);
 
   const [locationForm, setLocationForm] = useState<LocationForm>({
     address: '',
@@ -385,8 +395,8 @@ export default function BusinessInfoOwner({ route }: Props) {
 
   const handleBusinessAuthSubmit = async () => {
     const authDraft = route.params?.authDraft;
-    const businessValidationErrors = validateBusinessDetails(businessForm);
-    const locationValidationErrors = validateLocationDetails(locationForm);
+    const businessValidationErrors = validateBusinessDetails(businessForm, t);
+    const locationValidationErrors = validateLocationDetails(locationForm, t);
 
     setBusinessErrors(businessValidationErrors);
     setLocationErrors(locationValidationErrors);
@@ -395,12 +405,12 @@ export default function BusinessInfoOwner({ route }: Props) {
       hasErrors(businessValidationErrors) ||
       hasErrors(locationValidationErrors)
     ) {
-      showToast('Please complete all business and location details.', 'error');
+      showToast(t('onb.errCompleteBizLoc'), 'error');
       return;
     }
 
     if (!authDraft?.email || !authDraft.password) {
-      showToast('Please login again before completing onboarding.', 'error');
+      showToast(t('onb.errRelogin'), 'error');
       navigate('login');
       return;
     }
@@ -415,7 +425,7 @@ export default function BusinessInfoOwner({ route }: Props) {
       !locationForm.city ||
       !locationForm.coordinates
     ) {
-      showToast('Please complete all business and location details.', 'error');
+      showToast(t('onb.errCompleteBizLoc'), 'error');
       return;
     }
 
@@ -457,27 +467,27 @@ export default function BusinessInfoOwner({ route }: Props) {
       }
 
       showToast(
-        response.message || 'Unable to save business details.',
+        response.message || t('onb.errSaveBiz'),
         'error',
       );
     } catch (err) {
       const message =
         err && typeof err === 'object' && 'message' in err
           ? String(err.message)
-          : 'Unable to save business details.';
+          : t('onb.errSaveBiz');
       showToast(message, 'error');
     }
   };
 
   const handleHoursSubmit = async () => {
-    const validation = validateBusinessHours(hours);
+    const validation = validateBusinessHours(hours, t);
 
     setHoursErrors(validation.errors);
     setHoursMessage(validation.message);
 
     if (hasErrors(validation.errors) || validation.message) {
       showToast(
-        validation.message || 'Please complete your business hours.',
+        validation.message || t('onb.errCompleteHours'),
         'error',
       );
       return;
@@ -489,7 +499,7 @@ export default function BusinessInfoOwner({ route }: Props) {
 
       if (!isApiSuccess(response.success)) {
         showToast(
-          response.message || 'Unable to save business hours.',
+          response.message || t('onb.errSaveHours'),
           'error',
         );
         return;
@@ -500,18 +510,18 @@ export default function BusinessInfoOwner({ route }: Props) {
       const message =
         err && typeof err === 'object' && 'message' in err
           ? String(err.message)
-          : 'Unable to save business hours.';
+          : t('onb.errSaveHours');
       showToast(message, 'error');
     }
   };
 
   const handleDocumentsSubmit = async () => {
-    const validationErrors = validateDocuments(documents);
+    const validationErrors = validateDocuments(documents, t);
 
     setDocumentErrors(validationErrors);
 
     if (hasErrors(validationErrors)) {
-      showToast('Please upload all required documents.', 'error');
+      showToast(t('onb.errUploadAllDocs'), 'error');
       return;
     }
 
@@ -520,7 +530,7 @@ export default function BusinessInfoOwner({ route }: Props) {
       const response = await updateBusinessDocuments(documents);
 
       if (!isApiSuccess(response.success)) {
-        showToast(response.message || 'Unable to upload documents.', 'error');
+        showToast(response.message || t('onb.errUploadDocs'), 'error');
         return;
       }
 
@@ -529,18 +539,18 @@ export default function BusinessInfoOwner({ route }: Props) {
       const message =
         err && typeof err === 'object' && 'message' in err
           ? String(err.message)
-          : 'Unable to upload documents.';
+          : t('onb.errUploadDocs');
       showToast(message, 'error');
     }
   };
 
   const handleContinue = () => {
     if (currentStep === 1) {
-      const validationErrors = validateBusinessDetails(businessForm);
+      const validationErrors = validateBusinessDetails(businessForm, t);
       setBusinessErrors(validationErrors);
 
       if (hasErrors(validationErrors)) {
-        showToast('Please complete business details.', 'error');
+        showToast(t('onb.errCompleteDetails'), 'error');
         return;
       }
 
@@ -600,9 +610,9 @@ export default function BusinessInfoOwner({ route }: Props) {
         useSafeAreaTop
         children={
           <View style={styles.headerContent}>
-            <Text style={styles.heading}>{STEP_META[currentStep].title}</Text>
+            <Text style={styles.heading}>{t(STEP_META[currentStep].titleKey)}</Text>
             <Text style={styles.subHeading}>
-              {STEP_META[currentStep].subtitle}
+              {t(STEP_META[currentStep].subtitleKey)}
             </Text>
             <OwnerStepper currentStep={currentStep} />
           </View>
@@ -685,7 +695,7 @@ export default function BusinessInfoOwner({ route }: Props) {
             ) : null;
           })()}
           <Button
-            title={currentStep === 4 ? 'Submit For Review' : 'Continue'}
+            title={currentStep === 4 ? t('onb.submitReview') : t('common.continue')}
             onPress={handleContinue}
             loading={loading}
             fullWidth
@@ -698,8 +708,9 @@ export default function BusinessInfoOwner({ route }: Props) {
       {timePicker.visible && (
         <View style={styles.timeSheet}>
           <Text style={styles.timeSheetTitle}>
-            Select {timePicker.field === 'openTime' ? 'Opening' : 'Closing'}{' '}
-            Time
+            {timePicker.field === 'openTime'
+              ? t('onb.selectOpenTime')
+              : t('onb.selectCloseTime')}
           </Text>
           <ScrollView showsVerticalScrollIndicator={false}>
             {TIME_OPTIONS.map(time => (
@@ -720,7 +731,7 @@ export default function BusinessInfoOwner({ route }: Props) {
               setTimePicker({ visible: false, day: '', field: 'openTime' })
             }
           >
-            <Text style={styles.cancelTimeText}>Cancel</Text>
+            <Text style={styles.cancelTimeText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -800,11 +811,12 @@ function BusinessDetailsStep({
   ) => void;
   onPickPhoto: () => void;
 }) {
+  const { t } = useT();
   return (
     <View>
-      <Text style={styles.fieldLabel}>Business Photo</Text>
+      <Text style={styles.fieldLabel}>{t('onb.businessPhoto')}</Text>
       <UploadBox
-        label="Photos"
+        label={t('onb.photos')}
         uri={form.businessPhoto?.uri}
         onPress={onPickPhoto}
         error={errors.businessPhoto}
@@ -812,8 +824,8 @@ function BusinessDetailsStep({
       />
 
       <InputText
-        label="Business Name"
-        placeholder="Enter Business Name"
+        label={t('onb.businessName')}
+        placeholder={t('onb.businessNamePh')}
         value={form.businessName}
         onChangeText={value => onFormChange('businessName', value)}
         containerStyle={styles.fieldSpacing}
@@ -822,7 +834,7 @@ function BusinessDetailsStep({
         error={errors.businessName}
       />
       <Select
-        label="Cuisine Type"
+        label={t('onb.cuisineType')}
         placeholder=""
         options={cuisineOptions}
         value={form.cuisineType}
@@ -832,7 +844,7 @@ function BusinessDetailsStep({
         error={errors.cuisineType}
       />
       <Select
-        label="Business Type"
+        label={t('onb.businessType')}
         placeholder=""
         options={businessTypeOptions}
         value={form.businessType}
@@ -884,6 +896,7 @@ function BusinessHoursStep({
   onToggleDay: (day: string) => void;
   onOpenTimePicker: (day: string, field: 'openTime' | 'closeTime') => void;
 }) {
+  const { t } = useT();
   return (
     <View style={styles.hoursList}>
       {screenError ? <Text style={styles.errorText}>{screenError}</Text> : null}
@@ -892,13 +905,14 @@ function BusinessHoursStep({
         const dayErrors = errors[day];
         const dayError =
           dayErrors?.openTime && dayErrors?.closeTime
-            ? 'Opening and closing time required.'
+            ? t('onb.errBothTimes')
             : dayErrors?.openTime || dayErrors?.closeTime;
+        const dayLabel = t(`onb.day.${day}` as TranslationKey);
 
         return (
           <View key={day} style={styles.dayBlock}>
             <View style={styles.dayRow}>
-              <Text style={styles.dayName}>{day}</Text>
+              <Text style={styles.dayName}>{dayLabel}</Text>
               <TouchableOpacity
                 activeOpacity={0.75}
                 style={[
@@ -909,10 +923,10 @@ function BusinessHoursStep({
                 onPress={() => onOpenTimePicker(day, 'openTime')}
               >
                 <Text style={styles.timeText}>
-                  {config.enabled ? config.openTime : 'Closed'}
+                  {config.enabled ? config.openTime : t('onb.closed')}
                 </Text>
               </TouchableOpacity>
-              <Text style={styles.timeSeparator}>to</Text>
+              <Text style={styles.timeSeparator}>{t('onb.to')}</Text>
               <TouchableOpacity
                 activeOpacity={0.75}
                 style={[
@@ -927,7 +941,7 @@ function BusinessHoursStep({
                 </Text>
               </TouchableOpacity>
               <Switch
-                accessibilityLabel={`${day} open`}
+                accessibilityLabel={`${dayLabel} open`}
                 value={config.enabled}
                 onValueChange={() => onToggleDay(day)}
                 trackColor={{ false: colors.borderDark, true: colors.primary }}
@@ -955,27 +969,28 @@ function DocumentsStep({
   errors: DocumentFormErrors;
   onPickDocument: (target: PickerTarget) => void;
 }) {
+  const { t } = useT();
   return (
     <View>
-      <Text style={styles.fieldLabel}>Trade License</Text>
+      <Text style={styles.fieldLabel}>{t('onb.tradeLicense')}</Text>
       <UploadBox
-        label="Upload"
+        label={t('onb.upload')}
         uri={documents.tradeLicense?.uri}
         onPress={() => onPickDocument('tradeLicense')}
         error={errors.tradeLicense}
       />
 
-      <Text style={styles.fieldLabel}>FSSAI Certificate</Text>
+      <Text style={styles.fieldLabel}>{t('onb.fssaiCert')}</Text>
       <UploadBox
-        label="Upload"
+        label={t('onb.upload')}
         uri={documents.fssaiCertificate?.uri}
         onPress={() => onPickDocument('fssaiCertificate')}
         error={errors.fssaiCertificate}
       />
 
-      <Text style={styles.fieldLabel}>ID Proof</Text>
+      <Text style={styles.fieldLabel}>{t('onb.idProof')}</Text>
       <UploadBox
-        label="Upload"
+        label={t('onb.upload')}
         uri={documents.idProof?.uri}
         onPress={() => onPickDocument('idProof')}
         error={errors.idProof}

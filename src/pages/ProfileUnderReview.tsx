@@ -13,8 +13,10 @@ import { vw, vh } from '../utils/responsive';
 import { resetTo } from '../navigation/navigationRef';
 import { profileUnderReviewImage } from '../assets/img';
 import { useAuth } from '../store/useAuth';
+import { useT } from '../i18n';
 
 export default function ProfileUnderReview() {
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const logout = useAuth(state => state.logout);
 
@@ -28,8 +30,8 @@ export default function ProfileUnderReview() {
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
       <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-        <Text style={styles.headerTitle}>Profile Under Review</Text>
-        <Text style={styles.headerSubtitle}>Your Profile Under Review</Text>
+        <Text style={styles.headerTitle}>{t('onb.reviewTitle')}</Text>
+        <Text style={styles.headerSubtitle}>{t('onb.reviewSubHeader')}</Text>
       </View>
 
       <View style={styles.body}>
@@ -38,19 +40,15 @@ export default function ProfileUnderReview() {
           style={styles.illustration}
           resizeMode="contain"
         />
-        <Text style={styles.title}>Your Details Are Being Verified</Text>
-        <Text style={styles.subtitle}>
-          We are reviewing your details. This won't take long.
-          {'\n'}
-          We'll notify you once approved.
-        </Text>
+        <Text style={styles.title}>{t('onb.detailsVerified')}</Text>
+        <Text style={styles.subtitle}>{t('onb.reviewDesc')}</Text>
 
         <TouchableOpacity
           activeOpacity={0.85}
           style={styles.dashboardButton}
           onPress={handleBackToLogin}
         >
-          <Text style={styles.dashboardButtonText}>Back To Login</Text>
+          <Text style={styles.dashboardButtonText}>{t('onb.goLogin')}</Text>
         </TouchableOpacity>
       </View>
     </View>

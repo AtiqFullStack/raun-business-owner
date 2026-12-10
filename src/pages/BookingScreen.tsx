@@ -30,11 +30,11 @@ import type { BookingStackParamList } from '../routes/TabNavigation';
 import useDemandBookings from '../hooks/useDemandBookings';
 import {
   bookingAmount,
-  bookingStatusLabel,
   type BookingStatus,
 } from '../services/demandBookingService';
 import BookingActions from '../components/demand/BookingActions';
 import { useAuth } from '../store/useAuth';
+import { useT } from '../i18n';
 const tabs: BookingStatus[] = [
   'pending',
   'confirmed',
@@ -44,6 +44,7 @@ const tabs: BookingStatus[] = [
 ];
 type Props = NativeStackScreenProps<BookingStackParamList, 'Booking'>;
 export default function BookingScreen({ navigation, route }: Props) {
+  const { t } = useT();
   const ownerType = useAuth(state => state.ownerType);
   const [status, setStatus] = useState<BookingStatus | 'all'>(
     route.params?.status || 'pending',
@@ -57,11 +58,9 @@ export default function BookingScreen({ navigation, route }: Props) {
   if (ownerType !== 'SERVICE_PROVIDER')
     return (
       <KeyboardWrapper dismissOnTap={false}>
-        <CommonHeader title="Bookings" />
+        <CommonHeader title={t('booking.screenTitle')} />
         <View style={styles.state}>
-          <Text style={styles.muted}>
-            Service bookings are available for service providers.
-          </Text>
+          <Text style={styles.muted}>{t('booking.onlyProviders')}</Text>
         </View>
       </KeyboardWrapper>
     );
@@ -85,6 +84,21 @@ function DemandBookings({
   period?: 'today';
   navigation: Props['navigation'];
 }) {
+  const { t, language } = useT();
+  const statusLabel = (s: BookingStatus): string => {
+    switch (s) {
+      case 'pending':
+        return t('booking.statusPending');
+      case 'confirmed':
+        return t('booking.statusConfirmed');
+      case 'in_progress':
+        return t('booking.statusInProgress');
+      case 'completed':
+        return t('booking.statusCompleted');
+      case 'cancelled':
+        return t('booking.statusCancelled');
+    }
+  };
   const [searchOpen, setSearchOpen] = useState(false),
     [query, setQuery] = useState(''),
     [search, setSearch] = useState('');
@@ -102,8 +116,8 @@ function DemandBookings({
     <KeyboardWrapper dismissOnTap={false}>
       <View style={styles.screen}>
         <CommonHeader
-          title={period ? 'Today’s Bookings' : 'My Bookings'}
-          subtitle="Manage your requests and appointments"
+          title={period ? t('demand.todaysBookings') : t('booking.myBookings')}
+          subtitle={t('booking.manageSub')}
           backgroundColor="#164C48"
           containerStyle={styles.header}
           titleStyle={styles.headerTitle}
@@ -113,7 +127,7 @@ function DemandBookings({
           left={
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('common.back')}
               onPress={() => navigation.getParent()?.navigate('Home')}
             >
               <ArrowLeft size={20} color="#FFFFFF" />
@@ -122,7 +136,7 @@ function DemandBookings({
           right={
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Search bookings"
+              accessibilityLabel={t('common.search')}
               onPress={() => {
                 setSearchOpen(value => !value);
                 setQuery('');
@@ -138,10 +152,10 @@ function DemandBookings({
         />
         {searchOpen && (
           <TextInput
-            accessibilityLabel="Search bookings"
+            accessibilityLabel={t('common.search')}
             autoFocus
             maxLength={100}
-            placeholder="Search name, service or booking"
+            placeholder={t('booking.searchPh')}
             placeholderTextColor="#999999"
             value={query}
             onChangeText={setQuery}
@@ -168,7 +182,7 @@ function DemandBookings({
                     status === tab && styles.selectedText,
                   ]}
                 >
-                  {tab === 'all' ? 'All' : bookingStatusLabel(tab)}
+                  {tab === 'all' ? t('common.all') : statusLabel(tab)}
                 </Text>
               </Pressable>
             ))}
@@ -178,7 +192,7 @@ function DemandBookings({
           <View style={styles.state}>
             <Text style={styles.error}>{error}</Text>
             <Pressable onPress={refresh}>
-              <Text style={styles.link}>Retry</Text>
+              <Text style={styles.link}>{t('common.retry')}</Text>
             </Pressable>
           </View>
         )}
@@ -196,13 +210,13 @@ function DemandBookings({
               <View style={styles.headingCopy}>
                 <Text style={styles.sectionTitle}>
                   {status === 'all'
-                    ? 'All bookings'
-                    : `${bookingStatusLabel(status)} bookings`}
+                    ? t('booking.allBookings')
+                    : t('booking.statusBookings', {
+                        status: statusLabel(status),
+                      })}
                 </Text>
                 <Text style={styles.muted}>
-                  {period
-                    ? 'Appointments and requests from today'
-                    : 'Pull down to refresh your bookings'}
+                  {period ? t('booking.todaySub') : t('booking.pullRefresh')}
                 </Text>
               </View>
               {!loading && !error && (
@@ -217,7 +231,7 @@ function DemandBookings({
             const customer =
               item.customer?.name ||
               item.serviceAddress.contactName ||
-              'Customer';
+              t('demand.customer');
             const initials = customer
               .trim()
               .split(/\s+/)
@@ -275,19 +289,25 @@ function DemandBookings({
                     <View style={styles.appointmentLine}>
                       <CalendarDays size={14} color="#60796F" />
                       <Text style={styles.date}>
-                        {appointment.toLocaleDateString(undefined, {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
+                        {appointment.toLocaleDateString(
+                          language === 'ms' ? 'ms-MY' : undefined,
+                          {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          },
+                        )}
                       </Text>
                       <Clock3 size={14} color="#60796F" />
                       <Text style={styles.date}>
-                        {appointment.toLocaleTimeString(undefined, {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          hour12: true,
-                        })}
+                        {appointment.toLocaleTimeString(
+                          language === 'ms' ? 'ms-MY' : undefined,
+                          {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                          },
+                        )}
                       </Text>
                     </View>
                     {!!item.serviceAddress.formattedAddress && (
@@ -301,7 +321,9 @@ function DemandBookings({
                   </View>
                   <View style={styles.cardFooter}>
                     <Text style={styles.amount}>{bookingAmount(item)}</Text>
-                    <Text style={styles.viewDetails}>View details →</Text>
+                    <Text style={styles.viewDetails}>
+                      {t('booking.viewDetailsArrow')}
+                    </Text>
                   </View>
                   {item.status === 'cancelled' && (
                     <Text style={styles.statusNote}>
@@ -323,10 +345,12 @@ function DemandBookings({
             ) : !error ? (
               <Text style={styles.empty}>
                 {query
-                  ? 'No matching bookings'
+                  ? t('booking.noMatching')
                   : status === 'all'
-                  ? 'No bookings'
-                  : `No ${bookingStatusLabel(status).toLowerCase()} bookings`}
+                  ? t('booking.empty')
+                  : t('booking.noneStatus', {
+                      status: statusLabel(status).toLowerCase(),
+                    })}
               </Text>
             ) : null
           }

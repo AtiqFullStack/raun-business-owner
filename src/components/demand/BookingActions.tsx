@@ -13,6 +13,7 @@ import {
 } from '../../services/demandBookingService';
 import { useAuth } from '../../store/useAuth';
 import { bookingError } from '../../hooks/useDemandBookings';
+import { useT } from '../../i18n';
 export default function BookingActions({
   booking,
   onUpdated,
@@ -20,6 +21,7 @@ export default function BookingActions({
   booking: DemandBooking;
   onUpdated?: () => void;
 }) {
+  const { t } = useT();
   const { updateBooking } = useDemandBookingService();
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('');
@@ -55,13 +57,13 @@ export default function BookingActions({
   const actions =
     booking.status === 'pending'
       ? [
-          { action: 'reject' as const, label: 'Decline' },
-          { action: 'accept' as const, label: 'Accept' },
+          { action: 'reject' as const, label: t('booking.decline') },
+          { action: 'accept' as const, label: t('booking.accept') },
         ]
       : booking.status === 'confirmed'
-      ? [{ action: 'start' as const, label: 'Start Service' }]
+      ? [{ action: 'start' as const, label: t('booking.startService') }]
       : booking.status === 'in_progress'
-      ? [{ action: 'complete' as const, label: 'Complete Service' }]
+      ? [{ action: 'complete' as const, label: t('booking.complete') }]
       : [];
   return (
     <View>

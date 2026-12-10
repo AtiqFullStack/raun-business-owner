@@ -6,6 +6,7 @@ import { HomeSvg, OrderSvg, ProfileSvg, BellSvg } from '../assets/svg';
 import { QrCode } from 'lucide-react-native';
 import { colors } from '../styles/theme';
 import { useAuth } from '../store/useAuth';
+import { useT } from '../i18n';
 import OwnerNotifications from '../pages/OwnerNotifications';
 import BookingScreen from '../pages/BookingScreen';
 import BookingDetailsScreen from '../pages/BookingDetailsScreen';
@@ -111,6 +112,7 @@ function AccountTab() {
 }
 
 export default function MainStack() {
+  const { t } = useT();
   const ownerType = useAuth(state => state.ownerType);
   const isServiceProvider = ownerType === 'SERVICE_PROVIDER';
 
@@ -131,7 +133,7 @@ export default function MainStack() {
         component={HomeScreen}
         options={{
           tabBarLabel: ({ focused, color }) => (
-            <TabLabel label="Home" focused={focused} color={color} />
+            <TabLabel label={t('tabs.home')} focused={focused} color={color} />
           ),
           tabBarIcon: ({ color }) => <HomeSvg color={color} />,
         }}
@@ -141,9 +143,13 @@ export default function MainStack() {
           name="MyBookings"
           component={BookingTab}
           options={{
-            title: 'My Bookings',
+            title: t('tabs.bookings'),
             tabBarLabel: ({ focused, color }) => (
-              <TabLabel label="My Bookings" focused={focused} color={color} />
+              <TabLabel
+                label={t('tabs.bookings')}
+                focused={focused}
+                color={color}
+              />
             ),
             tabBarIcon: ({ color }) => <OrderSvg color={color} />,
           }}
@@ -153,9 +159,13 @@ export default function MainStack() {
           name="Loyalty"
           component={LoyaltyTab}
           options={{
-            title: 'Loyalty',
+            title: t('tabs.loyalty'),
             tabBarLabel: ({ focused, color }) => (
-              <TabLabel label="Loyalty" focused={focused} color={color} />
+              <TabLabel
+                label={t('tabs.loyalty')}
+                focused={focused}
+                color={color}
+              />
             ),
             tabBarIcon: ({ color }) => <QrCode size={22} color={color} />,
           }}
@@ -166,7 +176,11 @@ export default function MainStack() {
         component={OwnerNotifications}
         options={{
           tabBarLabel: ({ focused, color }) => (
-            <TabLabel label="Notification" focused={focused} color={color} />
+            <TabLabel
+              label={t('tabs.notifications')}
+              focused={focused}
+              color={color}
+            />
           ),
           tabBarIcon: ({ color }) => <BellSvg color={color} />,
         }}
@@ -176,7 +190,11 @@ export default function MainStack() {
         component={AccountTab}
         options={{
           tabBarLabel: ({ focused, color }) => (
-            <TabLabel label="Account" focused={focused} color={color} />
+            <TabLabel
+              label={t('tabs.account')}
+              focused={focused}
+              color={color}
+            />
           ),
           tabBarIcon: ({ color }) => <ProfileSvg color={color} />,
         }}

@@ -15,6 +15,7 @@ import { ArrowLeft, Send } from 'lucide-react-native';
 import useBookingChat from '../hooks/useBookingChat';
 import type { BookingChatMessage } from '../services/bookingChatService';
 import { colors } from '../styles/theme';
+import { useT } from '../i18n';
 type Props = {
   route: {
     params: { orderId: string; title?: string; bookingNumber?: string };
@@ -22,6 +23,7 @@ type Props = {
   navigation: { goBack: () => void };
 };
 export default function BookingChat({ route, navigation }: Props) {
+  const { t, language } = useT();
   const { orderId, title, bookingNumber } = route.params;
   const chat = useBookingChat(orderId);
   const [draft, setDraft] = useState('');
@@ -44,16 +46,16 @@ export default function BookingChat({ route, navigation }: Props) {
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t('common.back')}
           onPress={() => navigation.goBack()}
           hitSlop={12}
         >
           <ArrowLeft color={colors.textLight} size={24} />
         </Pressable>
         <View style={styles.heading}>
-          <Text style={styles.title}>{title || 'Booking conversation'}</Text>
+          <Text style={styles.title}>{title || t('chat.defaultTitle')}</Text>
           <Text style={styles.subtitle}>
-            {bookingNumber || 'Service booking'}
+            {bookingNumber || t('demand.serviceBooking')}
           </Text>
         </View>
       </View>
@@ -63,7 +65,7 @@ export default function BookingChat({ route, navigation }: Props) {
             {chat.error}
           </Text>
           <Pressable accessibilityRole="button" onPress={chat.refresh}>
-            <Text style={styles.retry}>Refresh conversation</Text>
+            <Text style={styles.retry}>{t('chat.refresh')}</Text>
           </Pressable>
         </View>
       )}
@@ -71,23 +73,23 @@ export default function BookingChat({ route, navigation }: Props) {
         <ActivityIndicator
           style={styles.loading}
           color={colors.primary}
-          accessibilityLabel="Loading messages"
+          accessibilityLabel={t('common.loading')}
         />
       ) : !chat.messages.length ? (
         <View testID="booking-chat-empty" style={styles.empty}>
           <Text style={styles.emptyTitle}>
             {!chat.ready
-              ? 'Conversation unavailable'
+              ? t('chat.unavailable')
               : chat.canSend
-              ? 'Start a conversation'
-              : 'No messages for this booking'}
+              ? t('chat.start')
+              : t('chat.emptyPast')}
           </Text>
           <Text style={styles.emptyText}>
             {!chat.ready
-              ? 'Refresh the conversation to try again.'
+              ? t('chat.unavailableHint')
               : chat.canSend
-              ? 'Send a message about this booking.'
-              : 'No messages were exchanged before this booking ended.'}
+              ? t('chat.startHint')
+              : t('chat.emptyPastHint')}
           </Text>
         </View>
       ) : (
@@ -114,7 +116,7 @@ export default function BookingChat({ route, navigation }: Props) {
                 {chat.loadingOlder ? (
                   <ActivityIndicator color={colors.primary} />
                 ) : (
-                  <Text style={styles.retry}>Load earlier messages</Text>
+                  <Text style={styles.retry}>{t('chat.loadOlder')}</Text>
                 )}
               </Pressable>
             ) : null
@@ -130,20 +132,23 @@ export default function BookingChat({ route, navigation }: Props) {
                   {item.message}
                 </Text>
                 <Text style={[styles.time, mine && styles.myTime]}>
-                  {new Date(item.createdAt).toLocaleString([], {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                  {new Date(item.createdAt).toLocaleString(
+                    language === 'ms' ? 'ms-MY' : undefined,
+                    {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    },
+                  )}
                   {mine
                     ? ` · ${
                         {
-                          sending: 'Sending…',
-                          failed: 'Not sent',
-                          sent: 'Sent',
-                          delivered: 'Delivered',
-                          read: 'Read',
+                          sending: t('chat.sending'),
+                          failed: t('chat.failed'),
+                          sent: t('chat.sent'),
+                          delivered: t('chat.delivered'),
+                          read: t('chat.read'),
                         }[item.status]
                       }`
                     : ''}
@@ -151,10 +156,10 @@ export default function BookingChat({ route, navigation }: Props) {
                 {mine && item.status === 'failed' && chat.canSend && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Retry sending message"
+                    accessibilityLabel={t('common.retry')}
                     onPress={() => chat.send(item.message, item)}
                   >
-                    <Text style={styles.retryFailed}>Tap to retry</Text>
+                    <Text style={styles.retryFailed}>{t('chat.tapRetry')}</Text>
                   </Pressable>
                 )}
               </View>
@@ -170,15 +175,13 @@ export default function BookingChat({ route, navigation }: Props) {
       >
         {chat.ready && !chat.canSend ? (
           <Text style={styles.closed}>
-            {chat.messages.length
-              ? 'This booking has ended. You can still read your conversation.'
-              : 'Messaging is closed for this booking.'}
+            {chat.messages.length ? t('chat.endedReadOnly') : t('chat.closed')}
           </Text>
         ) : (
           <>
             <TextInput
               accessibilityLabel="Message"
-              placeholder="Type a message…"
+              placeholder={t('chat.placeholder')}
               placeholderTextColor={colors.textMuted}
               value={draft}
               onChangeText={value => {

@@ -39,15 +39,17 @@ import { bookingError } from '../hooks/useDemandBookings';
 import { useAuth } from '../store/useAuth';
 import { useToast } from '../store/useToast';
 import getImageUrl from '../utils/urlConvertor';
+import { useT } from '../i18n';
 type Props = NativeStackScreenProps<AccountStackParamList, 'EditProfile'>;
 
 export default function ProviderEditProfile({ navigation }: Props) {
+  const { t } = useT();
   const { profile, loading, error, refresh } = useOwnerProfile();
   return (
     <KeyboardWrapper dismissOnTap={false}>
       <View style={styles.screen}>
         <CommonHeader
-          title="Edit profile"
+          title={t('providerEdit.title')}
           backgroundColor="#164C48"
           titleStyle={styles.headerTitle}
           horizontalPadding={18}
@@ -56,7 +58,7 @@ export default function ProviderEditProfile({ navigation }: Props) {
           left={
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('common.back')}
               style={styles.back}
               onPress={() => navigation.goBack()}
             >
@@ -80,7 +82,7 @@ export default function ProviderEditProfile({ navigation }: Props) {
               style={styles.retry}
               onPress={refresh}
             >
-              <Text style={styles.retryLabel}>Retry</Text>
+              <Text style={styles.retryLabel}>{t('common.retry')}</Text>
             </Pressable>
           </View>
         )}
@@ -95,9 +97,10 @@ function ProfileForm({
   profile: OwnerProfile;
   onDone: () => void;
 }) {
+  const { t } = useT();
   const { updateProfile } = useOwnerProfileService({
     showLoader: true,
-    loaderText: 'Saving profile...',
+    loaderText: t('providerEdit.saving'),
   });
   const [form, setForm] = useState({
     fullName: profile.fullName || '',
@@ -251,7 +254,7 @@ function ProfileForm({
             },
           },
         });
-      useToast.getState().showToast('Profile updated successfully.', 'success');
+      useToast.getState().showToast(t('editProfile.updated'), 'success');
       onDone();
     } catch (err) {
       if (mounted.current && useAuth.getState().user?.id === ownerId)
@@ -287,53 +290,52 @@ function ProfileForm({
           style={styles.photoButton}
         >
           <Camera size={15} color="#164C48" />
-          <Text style={styles.photoLabel}>Change photo</Text>
+          <Text style={styles.photoLabel}>{t('providerEdit.changePhoto')}</Text>
         </Pressable>
       </View>
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Personal details</Text>
+        <Text style={styles.sectionTitle}>
+          {t('providerEdit.personalDetails')}
+        </Text>
         <Field
-          label="Full name"
+          label={t('providerEdit.fullName')}
           value={form.fullName}
           onChangeText={value => change('fullName', value)}
           error={errors.fullName}
           maxLength={100}
         />
         <Field
-          label="Professional title"
+          label={t('providerEdit.profTitle')}
           value={form.professionalTitle}
           onChangeText={value => change('professionalTitle', value)}
           error={errors.professionalTitle}
           maxLength={100}
         />
-        <Text style={styles.fieldLabel}>Sign-in email</Text>
+        <Text style={styles.fieldLabel}>{t('profile.signInEmail')}</Text>
         <Text style={styles.readonly}>{profile.email}</Text>
         <Field
-          label="About you"
+          label={t('profile.aboutYou')}
           value={form.about}
           onChangeText={value => change('about', value)}
           multiline
           maxLength={2000}
-          placeholder="Tell customers about your work"
+          placeholder={t('providerEdit.aboutPh')}
         />
         <Field
-          label="Languages"
+          label={t('providerEdit.languages')}
           value={form.languages}
           onChangeText={value => change('languages', value)}
           error={errors.languages}
-          placeholder="English, Hindi"
+          placeholder="English, Bahasa Melayu"
           maxLength={750}
         />
-        <Text style={styles.hint}>Separate each language with a comma.</Text>
+        <Text style={styles.hint}>{t('providerEdit.langHint')}</Text>
       </View>
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Rates & availability</Text>
-        <Text style={styles.hint}>
-          Rates apply to new bookings. Existing bookings keep their agreed
-          price.
-        </Text>
+        <Text style={styles.sectionTitle}>{t('providerEdit.ratesTitle')}</Text>
+        <Text style={styles.hint}>{t('providerEdit.ratesHint')}</Text>
         <Select
-          label="Currency"
+          label={t('providerEdit.currency')}
           searchable
           options={CURRENCY_OPTIONS}
           value={form.currency}
@@ -341,7 +343,7 @@ function ProfileForm({
           error={errors.currency}
         />
         <Field
-          label={`Hourly rate (${currencyLabel(form.currency)})`}
+          label={`${t('profile.serviceRates')} (${currencyLabel(form.currency)})`}
           value={form.hourlyRate}
           keyboardType="decimal-pad"
           onChangeText={value => change('hourlyRate', value)}
@@ -349,7 +351,7 @@ function ProfileForm({
           maxLength={12}
         />
         <Field
-          label={`Call-out charge (${currencyLabel(form.currency)})`}
+          label={`${t('profile.callOutCharge')} (${currencyLabel(form.currency)})`}
           value={form.serviceCallCharge}
           keyboardType="decimal-pad"
           onChangeText={value => change('serviceCallCharge', value)}
@@ -357,14 +359,14 @@ function ProfileForm({
           maxLength={12}
         />
         <Field
-          label={`Minimum charge (${currencyLabel(form.currency)})`}
+          label={`${t('profile.minCharge')} (${currencyLabel(form.currency)})`}
           value={form.minimumCharge}
           keyboardType="decimal-pad"
           onChangeText={value => change('minimumCharge', value)}
           error={errors.minimumCharge}
           maxLength={12}
         />
-        <Text style={styles.fieldLabel}>Availability</Text>
+        <Text style={styles.fieldLabel}>{t('profile.availability')}</Text>
         <View style={styles.options}>
           {Object.entries(availabilityLabels).map(([key, label]) => (
             <Pressable
@@ -419,7 +421,7 @@ function ProfileForm({
         {saving ? (
           <ActivityIndicator color="#FFFFFF" />
         ) : (
-          <Text style={styles.saveLabel}>Save changes</Text>
+          <Text style={styles.saveLabel}>{t('providerEdit.saveChanges')}</Text>
         )}
       </Pressable>
     </ScrollView>

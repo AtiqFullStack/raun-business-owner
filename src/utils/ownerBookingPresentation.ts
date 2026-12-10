@@ -1,4 +1,6 @@
 import type { DemandBooking } from '../services/demandBookingService';
+import { translate } from '../i18n';
+
 type BookingState = Pick<
   DemandBooking,
   'status' | 'ownerDecision' | 'cancelledBy'
@@ -9,30 +11,29 @@ export function ownerBookingPresentation(booking: BookingState) {
   switch (booking.status) {
     case 'pending':
       return {
-        label: 'New request',
-        description: 'Review this request and accept or decline.',
+        label: translate('booking.presNew'),
+        description: translate('booking.presNewDesc'),
         color: '#945A12',
         background: '#FFF5DF',
       };
     case 'confirmed':
       return {
-        label: 'Accepted',
-        description:
-          'You accepted this booking. Start the service when you arrive.',
+        label: translate('booking.presAccepted'),
+        description: translate('booking.presAcceptedDesc'),
         color: '#21674E',
         background: '#E8F5ED',
       };
     case 'in_progress':
       return {
-        label: 'Ongoing',
-        description: 'Your service is in progress.',
+        label: translate('booking.presOngoing'),
+        description: translate('booking.presOngoingDesc'),
         color: '#315D9B',
         background: '#EBF2FC',
       };
     case 'completed':
       return {
-        label: 'Completed',
-        description: 'You completed this service.',
+        label: translate('booking.presCompleted'),
+        description: translate('booking.presCompletedDesc'),
         color: '#21674E',
         background: '#E8F5ED',
       };
@@ -40,20 +41,20 @@ export function ownerBookingPresentation(booking: BookingState) {
       return {
         label:
           booking.ownerDecision === 'rejected'
-            ? 'You declined'
+            ? translate('booking.presDeclined')
             : booking.cancelledBy === 'customer'
-            ? 'Cancelled by customer'
+            ? translate('booking.presCustCancelled')
             : booking.cancelledBy === 'business_owner'
-            ? 'Cancelled by you'
-            : 'Cancelled',
+            ? translate('booking.presYouCancelled')
+            : translate('booking.presCancelled'),
         description:
           booking.ownerDecision === 'rejected'
-            ? 'You declined this booking.'
+            ? translate('booking.presDeclinedDesc')
             : booking.cancelledBy === 'customer'
-            ? 'The customer cancelled this booking.'
+            ? translate('booking.presCustCancelledDesc')
             : booking.cancelledBy === 'business_owner'
-            ? 'You cancelled this booking.'
-            : 'This booking was cancelled.',
+            ? translate('booking.presYouCancelledDesc')
+            : translate('booking.presCancelledDesc'),
         color: '#A2473D',
         background: '#FCEFEB',
       };

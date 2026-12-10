@@ -75,7 +75,9 @@ jest.mock('../src/store/useAuth', () => {
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import HomeScreen from '../src/pages/HomeScreen';
+import { LanguagePill } from '../src/components/LanguageSwitcher';
 import { useAuth } from '../src/store/useAuth';
+import { useLanguage } from '../src/store/useLanguage';
 import { makeIdempotencyKey } from '../src/services/loyaltyService';
 
 function collectText(node: ReactTestRenderer.ReactTestInstance): string {
@@ -90,6 +92,9 @@ function collectText(node: ReactTestRenderer.ReactTestInstance): string {
 describe('Business Account Loyalty gating', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
+    act(() => {
+      useLanguage.setState({ language: 'en' });
+    });
   });
 
   it('shows Raun Digital Loyalty card on HomeScreen when ownerType is BUSINESS', async () => {
@@ -127,5 +132,45 @@ describe('Business Account Loyalty gating', () => {
     const key = makeIdempotencyKey('award');
     expect(key.startsWith('award-')).toBe(true);
     expect(key.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('switches HomeScreen copy to Bahasa Melayu when language is ms', async () => {
+    act(() => {
+      useAuth.setState({ ownerType: 'BUSINESS' });
+      useLanguage.setState({ language: 'ms' });
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(<HomeScreen />);
+    });
+
+    const text = collectText(renderer.root);
+    expect(text).toContain('Kesetiaan Digital Raun');
+    expect(text).toContain('Sambung Kesetiaan');
+    expect(text).not.toContain('Raun Digital Loyalty');
+  });
+
+  it('toggles app language between en and ms via LanguagePill', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(<LanguagePill />);
+    });
+
+    const bmBtn = renderer.root.findByProps({
+      accessibilityLabel: 'Bahasa Melayu',
+    });
+    await act(async () => {
+      bmBtn.props.onPress();
+    });
+    expect(useLanguage.getState().language).toBe('ms');
+
+    const enBtn = renderer.root.findByProps({
+      accessibilityLabel: 'English',
+    });
+    await act(async () => {
+      enBtn.props.onPress();
+    });
+    expect(useLanguage.getState().language).toBe('en');
   });
 });
