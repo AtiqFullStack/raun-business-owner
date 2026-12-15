@@ -16,6 +16,7 @@ import useBookingChat from '../hooks/useBookingChat';
 import type { BookingChatMessage } from '../services/bookingChatService';
 import { colors } from '../styles/theme';
 import { useT } from '../i18n';
+import { HEADER_TOP_GAP } from '../components/CommonHeader';
 type Props = {
   route: {
     params: { orderId: string; title?: string; bookingNumber?: string };
@@ -43,7 +44,7 @@ export default function BookingChat({ route, navigation }: Props) {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[styles.header, { paddingTop: 12 + HEADER_TOP_GAP }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}

@@ -1,7 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
+  Animated,
   BackHandler,
+  Linking,
   PermissionsAndroid,
   Platform,
   StyleSheet,
@@ -17,6 +25,7 @@ import {
 import { ArrowLeft, RotateCw } from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import CommonHeader from '../../components/CommonHeader';
+import KeyboardWrapper from '../../components/KeyboardWrapper';
 import { ensureOwnerLoyaltySession } from '../../services/loyaltyService';
 import { useAuth } from '../../store/useAuth';
 import { useLoyaltyAuth } from '../../store/useLoyaltyAuth';
@@ -73,19 +82,32 @@ function buildNativeShellScript(language: AppLanguage): string {
       document.head.appendChild(meta);
     }
     var styleId = 'raun-native-shell-css';
-    if (!document.getElementById(styleId)) {
-      var style = document.createElement('style');
-      style.id = styleId;
-      style.textContent = [
+    var css = [
         'html, body { background: #F6F8F8 !important; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }',
         '.workspace-header, .portal-sidebar { display: none !important; }',
         '.portal-shell { background: #F6F8F8 !important; }',
         '.portal-content { padding-bottom: 96px !important; }',
         'body, button, a, label, h1, h2, h3, p, span, td, th { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }',
         'input, textarea, select { -webkit-user-select: text; user-select: text; }',
-        '::-webkit-scrollbar { display: none; width: 0; height: 0; }'
+        '::-webkit-scrollbar { display: none; width: 0; height: 0; }',
+        'html { -webkit-text-size-adjust: 100%; }'
       ].join('\\n');
-      document.head.appendChild(style);
+    // At document start <head> may not exist yet: add the style as soon as it does,
+    // so the web header and sidebar never flash before being hidden.
+    var addStyle = function () {
+      if (document.getElementById(styleId)) return true;
+      var root = document.head || document.documentElement;
+      if (!root) return false;
+      var style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = css;
+      root.appendChild(style);
+      return true;
+    };
+    if (!addStyle() && window.MutationObserver) {
+      new MutationObserver(function (_, observer) {
+        if (addStyle()) observer.disconnect();
+      }).observe(document, { childList: true, subtree: true });
     }
   } catch (e) {}
 })();
@@ -140,7 +162,9 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
   const hasMatchingLoyalty = Boolean(
     loyaltyToken && (!ownerUserId || loyaltyOwnerId === ownerUserId),
   );
-  const [ssoReady, setSsoReady] = useState(Boolean(hasMatchingLoyalty || !appToken));
+  const [ssoReady, setSsoReady] = useState(
+    Boolean(hasMatchingLoyalty || !appToken),
+  );
   const path = route.params?.path ?? '/merchant';
   const safePath = path.startsWith('/') ? path : `/${path}`;
   const initialTitle = route.params?.title ?? t('loyalty.businessLoyalty');
@@ -170,7 +194,9 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
         : null;
     const directSeparator = safePath.includes('?') ? '&' : '?';
     const uri = activeToken
-      ? `${portalUrl}/api/v1/auth/webview-sso?next=${encodeURIComponent(safePath)}&lang=${language}${
+      ? `${portalUrl}/api/v1/auth/webview-sso?next=${encodeURIComponent(
+          safePath,
+        )}&lang=${language}${
           merchantId ? `&merchantId=${encodeURIComponent(merchantId)}` : ''
         }`
       : `${portalUrl}${safePath}${directSeparator}lang=${language}`;
@@ -228,6 +254,10 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
 
   const webRef = useRef<WebViewHandle | null>(null);
   const cameraAskedRef = useRef(false);
+  const lastSyncedUrl = useRef<string | null>(null);
+  const progress = useRef(new Animated.Value(0)).current;
+  // Full-screen loader only for the first paint; later page loads show a thin top bar.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
   const [loading, setLoading] = useState(true);
   const [canGoBack, setCanGoBack] = useState(false);
   const [headerTitle, setHeaderTitle] = useState(initialTitle);
@@ -263,6 +293,35 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
     return true;
   }, [canGoBack, navigation]);
 
+  // Ask the page for its session once per URL (not on every navigation event).
+  const syncSession = useCallback((url?: string) => {
+    if (!url || url.includes('/login') || lastSyncedUrl.current === url) return;
+    lastSyncedUrl.current = url;
+    webRef.current?.injectJavaScript(SESSION_SYNC_SCRIPT);
+  }, []);
+
+  const reload = useCallback(() => {
+    setErrorMsg(null);
+    setLoading(true);
+    lastSyncedUrl.current = null;
+    webRef.current?.reload();
+  }, []);
+
+  // tel:, mailto:, WhatsApp and other app links open outside the WebView.
+  const handleShouldStart = useCallback((request: { url: string }) => {
+    if (/^(https?|about|data|blob):/i.test(request.url)) return true;
+    Linking.openURL(request.url).catch(() => {});
+    return false;
+  }, []);
+
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: loading ? 0.15 : 1,
+      duration: loading ? 120 : 220,
+      useNativeDriver: false,
+    }).start();
+  }, [loading, progress]);
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', handleBack);
     return () => sub.remove();
@@ -285,10 +344,7 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
         }
         right={
           <TouchableOpacity
-            onPress={() => {
-              setErrorMsg(null);
-              webRef.current?.reload();
-            }}
+            onPress={reload}
             style={styles.headerBtn}
             accessibilityLabel={t('common.refresh')}
           >
@@ -297,84 +353,116 @@ export default function LoyaltyWebPortal({ navigation, route }: Props) {
         }
       />
 
-      {errorMsg ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorTitle}>{t('web.unableLoad')}</Text>
-          <Text style={styles.errorBody}>{errorMsg}</Text>
-          <TouchableOpacity
-            style={styles.retryBtn}
-            onPress={() => {
-              setErrorMsg(null);
-              setLoading(true);
-              webRef.current?.reload();
-            }}
-          >
-            <Text style={styles.retryText}>{t('common.tryAgain')}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : !ssoReady ? (
+      {!ssoReady ? (
         <View style={styles.webWrap}>
           <View style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color={colors.primary} />
           </View>
         </View>
       ) : (
-        <View style={styles.webWrap}>
-          <WebViewBox
-            key={`${language}:${safePath}:${ownerUserId ?? 'anon'}`}
-            ref={webRef}
-            source={initialSource}
-            style={styles.webView}
-            javaScriptEnabled
-            domStorageEnabled
-            sharedCookiesEnabled
-            thirdPartyCookiesEnabled
-            allowsInlineMediaPlayback
-            mediaPlaybackRequiresUserAction={false}
-            mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
-            injectedJavaScriptBeforeContentLoaded={nativeShellScript}
-            injectedJavaScript={nativeShellScript}
-            showsHorizontalScrollIndicator={false}
-            showsVerticalScrollIndicator={false}
-            bounces={false}
-            overScrollMode="never"
-            scalesPageToFit={false}
-            setBuiltInZoomControls={false}
-            textZoom={100}
-            allowsBackForwardNavigationGestures
-            onMessage={handleWebMessage}
-            onNavigationStateChange={navState => {
-              setCanGoBack(Boolean(navState.canGoBack));
-              setHeaderTitle(titleFromUrl(navState.url, initialTitle, t));
-              if (navState.url?.includes('/merchant/scan')) {
-                ensureCameraPermission().catch(() => {});
-              }
-              if (
-                !navState.loading &&
-                navState.url &&
-                !navState.url.includes('/login')
-              ) {
-                webRef.current?.injectJavaScript(SESSION_SYNC_SCRIPT);
-              }
-            }}
-            onLoadStart={() => setLoading(true)}
-            onLoadEnd={() => {
-              setLoading(false);
-              webRef.current?.injectJavaScript(SESSION_SYNC_SCRIPT);
-            }}
-            onError={(e: { nativeEvent?: { description?: string } }) => {
-              setLoading(false);
-              setErrorMsg(
-                e.nativeEvent?.description || t('web.checkInternet'),
-              );
-            }}
-          />
-          {loading ? (
-            <View style={styles.loadingOverlay} pointerEvents="none">
-              <ActivityIndicator size="large" color={colors.primary} />
-            </View>
-          ) : null}
-        </View>
+        <KeyboardWrapper androidOnly dismissOnTap={false}>
+          <View style={styles.webWrap}>
+            <WebViewBox
+              key={`${language}:${safePath}:${ownerUserId ?? 'anon'}`}
+              ref={webRef}
+              source={initialSource}
+              style={styles.webView}
+              containerStyle={styles.webView}
+              javaScriptEnabled
+              domStorageEnabled
+              sharedCookiesEnabled
+              thirdPartyCookiesEnabled
+              cacheEnabled
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+              injectedJavaScriptBeforeContentLoaded={nativeShellScript}
+              injectedJavaScript={nativeShellScript}
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              overScrollMode="never"
+              scalesPageToFit={false}
+              setBuiltInZoomControls={false}
+              textZoom={100}
+              pullToRefreshEnabled
+              allowsBackForwardNavigationGestures
+              setSupportMultipleWindows={false}
+              androidLayerType="hardware"
+              onShouldStartLoadWithRequest={handleShouldStart}
+              onMessage={handleWebMessage}
+              onNavigationStateChange={navState => {
+                setCanGoBack(Boolean(navState.canGoBack));
+                setHeaderTitle(titleFromUrl(navState.url, initialTitle, t));
+                if (navState.url?.includes('/merchant/scan')) {
+                  ensureCameraPermission().catch(() => {});
+                }
+                if (!navState.loading) syncSession(navState.url);
+              }}
+              onLoadStart={() => setLoading(true)}
+              onLoadProgress={({ nativeEvent }) => {
+                if (nativeEvent.progress < 1) {
+                  progress.setValue(Math.max(0.15, nativeEvent.progress));
+                }
+              }}
+              onLoadEnd={({ nativeEvent }) => {
+                setLoading(false);
+                setFirstLoadDone(true);
+                syncSession(nativeEvent.url);
+              }}
+              onError={(e: { nativeEvent?: { description?: string } }) => {
+                setLoading(false);
+                setErrorMsg(
+                  e.nativeEvent?.description || t('web.checkInternet'),
+                );
+              }}
+              onHttpError={({ nativeEvent }) => {
+                // Only a failed page (not an image or API call) replaces the screen.
+                if (
+                  nativeEvent.statusCode >= 500 &&
+                  nativeEvent.url?.startsWith(portalUrl)
+                ) {
+                  setErrorMsg(t('web.checkInternet'));
+                }
+              }}
+              // The OS killed the web process (low memory): reload instead of a blank screen.
+              onRenderProcessGone={reload}
+              onContentProcessDidTerminate={reload}
+            />
+
+            {loading && firstLoadDone ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.progressBar,
+                  {
+                    width: progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['0%', '100%'],
+                    }),
+                  },
+                ]}
+              />
+            ) : null}
+
+            {!firstLoadDone && !errorMsg ? (
+              <View style={styles.loadingOverlay} pointerEvents="none">
+                <ActivityIndicator size="large" color={colors.primary} />
+              </View>
+            ) : null}
+
+            {/* Kept over the WebView (not instead of it) so Try again can reload it. */}
+            {errorMsg ? (
+              <View style={[styles.loadingOverlay, styles.errorBox]}>
+                <Text style={styles.errorTitle}>{t('web.unableLoad')}</Text>
+                <Text style={styles.errorBody}>{errorMsg}</Text>
+                <TouchableOpacity style={styles.retryBtn} onPress={reload}>
+                  <Text style={styles.retryText}>{t('common.tryAgain')}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        </KeyboardWrapper>
       )}
     </View>
   );
@@ -390,7 +478,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
-  webWrap: { flex: 1, position: 'relative', backgroundColor: colors.surfaceMuted },
+  webWrap: {
+    flex: 1,
+    position: 'relative',
+    backgroundColor: colors.surfaceMuted,
+  },
   webView: { flex: 1, backgroundColor: colors.surfaceMuted },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -398,8 +490,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surfaceMuted,
   },
+  progressBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.secondary,
+  },
   errorBox: {
-    flex: 1,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',

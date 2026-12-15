@@ -52,7 +52,12 @@ type PortalAction = {
 };
 
 const PORTAL_ACTIONS: PortalAction[] = [
-  { labelKey: 'home.programs', path: '/merchant/programs', perm: 'programs', Icon: Gift },
+  {
+    labelKey: 'home.programs',
+    path: '/merchant/programs',
+    perm: 'programs',
+    Icon: Gift,
+  },
   {
     labelKey: 'home.campaigns',
     path: '/merchant/campaigns',
@@ -71,7 +76,12 @@ const PORTAL_ACTIONS: PortalAction[] = [
     perm: 'analytics',
     Icon: BarChart3,
   },
-  { labelKey: 'home.staff', path: '/merchant/staff', perm: 'staff', Icon: UserCog },
+  {
+    labelKey: 'home.staff',
+    path: '/merchant/staff',
+    perm: 'staff',
+    Icon: UserCog,
+  },
   {
     labelKey: 'loyalty.branches',
     path: '/merchant/branches',
@@ -98,11 +108,16 @@ const PORTAL_ACTIONS: PortalAction[] = [
   },
 ];
 
-function formatTxDelta(t: MerchantSummaryResponse['recentTransactions'][number]) {
+function formatTxDelta(
+  t: MerchantSummaryResponse['recentTransactions'][number],
+) {
   const parts: string[] = [];
-  if (t.pointsDelta) parts.push(`${t.pointsDelta > 0 ? '+' : ''}${t.pointsDelta} pts`);
-  if (t.stampsDelta) parts.push(`${t.stampsDelta > 0 ? '+' : ''}${t.stampsDelta} stamps`);
-  if (t.visitsDelta) parts.push(`${t.visitsDelta > 0 ? '+' : ''}${t.visitsDelta} visits`);
+  if (t.pointsDelta)
+    parts.push(`${t.pointsDelta > 0 ? '+' : ''}${t.pointsDelta} pts`);
+  if (t.stampsDelta)
+    parts.push(`${t.stampsDelta > 0 ? '+' : ''}${t.stampsDelta} stamps`);
+  if (t.visitsDelta)
+    parts.push(`${t.visitsDelta > 0 ? '+' : ''}${t.visitsDelta} visits`);
   if (t.cashbackDeltaCents) {
     parts.push(`B$ ${(t.cashbackDeltaCents / 100).toFixed(2)}`);
   }
@@ -118,7 +133,9 @@ export default function LoyaltyHub({ navigation }: Props) {
   const loyaltyOwnerId = useLoyaltyAuth(state => state.ownerUserId);
   const portalUrl = useLoyaltyAuth(state => state.portalUrl);
   const setMerchantId = useLoyaltyAuth(state => state.setMerchantId);
-  const clearLoyaltySession = useLoyaltyAuth(state => state.clearLoyaltySession);
+  const clearLoyaltySession = useLoyaltyAuth(
+    state => state.clearLoyaltySession,
+  );
   const hasMatchingLoyalty = Boolean(
     loyaltyToken && (!ownerUserId || loyaltyOwnerId === ownerUserId),
   );
@@ -129,8 +146,9 @@ export default function LoyaltyHub({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 'silent' refreshes data already on screen (e.g. on returning to the tab) with no spinner.
   const loadSummary = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, silent = false) => {
       setError(null);
       let activeToken = hasMatchingLoyalty ? loyaltyToken : null;
       if (!activeToken) {
@@ -148,7 +166,9 @@ export default function LoyaltyHub({ navigation }: Props) {
         setError(t('loyalty.syncFailed'));
         return;
       }
-      if (isRefresh) setRefreshing(true);
+      if (silent) {
+        // keep what is on screen; update it when the request finishes
+      } else if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
         const res = await fetchMerchantSummary();
@@ -172,8 +192,8 @@ export default function LoyaltyHub({ navigation }: Props) {
           setError(t('loyalty.syncFailed'));
           return;
         }
-        const msg = extractLoyaltyError(err);
-        setError(msg);
+        // A background refresh failing should not replace good data with an error.
+        if (!silent) setError(extractLoyaltyError(err));
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -194,7 +214,7 @@ export default function LoyaltyHub({ navigation }: Props) {
 
   useFocusEffect(
     useCallback(() => {
-      loadSummary(Boolean(summary));
+      loadSummary(false, Boolean(summary));
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [hasMatchingLoyalty, loyaltyToken, ownerUserId, appToken]),
   );
@@ -267,16 +287,18 @@ export default function LoyaltyHub({ navigation }: Props) {
           />
         }
       >
+        {/* Loading / sync errors sit above the actions instead of replacing them. */}
         {(syncing || loading) && !summary ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={[styles.muted, { marginTop: 10 }]}>
-              {t('loyalty.syncingWorkspace')}
-            </Text>
+          <View style={styles.syncBanner}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.muted}>{t('loyalty.syncingWorkspace')}</Text>
           </View>
-        ) : (error || !loyaltyToken) && !summary ? (
+        ) : null}
+        {!(syncing || loading) && (error || !loyaltyToken) && !summary ? (
           <View style={styles.card}>
-            <Text style={styles.errorText}>{error || t('loyalty.syncFailed')}</Text>
+            <Text style={styles.errorText}>
+              {error || t('loyalty.syncFailed')}
+            </Text>
             <Text style={[styles.muted, { marginBottom: 4 }]}>
               {`Server: ${portalUrl}`}
             </Text>
@@ -301,200 +323,187 @@ export default function LoyaltyHub({ navigation }: Props) {
               </Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <>
-            {summary?.merchants && summary.merchants.length > 1 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.merchantSwitcher}
-              >
-                {summary.merchants.map(m => {
-                  const active = m.id === summary.merchant.id;
-                  return (
-                    <TouchableOpacity
-                      key={m.id}
-                      style={[
-                        styles.merchantChip,
-                        active && styles.merchantChipActive,
-                      ]}
-                      onPress={() => {
-                        setMerchantId(m.id);
-                        loadSummary(true);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.merchantChipText,
-                          active && styles.merchantChipTextActive,
-                        ]}
-                      >
-                        {m.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
-
-            {summary ? (
-              <View style={styles.subBanner}>
-                <View>
-                  <Text style={styles.subTitle}>
-                    {summary.subscription.planName || t('loyalty.subDefault')}
-                  </Text>
-                  <Text style={styles.muted}>
-                    {t('loyalty.activeProgsPartner', {
-                      count: summary.stats.activePrograms,
-                      tier: summary.merchant.coalitionPartner
-                        ? t('loyalty.raunPartner')
-                        : t('loyalty.standardMerchant'),
-                    })}
-                  </Text>
-                </View>
-                <View
+        ) : null}
+        {summary?.merchants && summary.merchants.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.merchantSwitcher}
+          >
+            {summary.merchants.map(m => {
+              const active = m.id === summary.merchant.id;
+              return (
+                <TouchableOpacity
+                  key={m.id}
                   style={[
-                    styles.statusPill,
-                    !summary.subscription.canEarn && styles.statusPillWarn,
+                    styles.merchantChip,
+                    active && styles.merchantChipActive,
                   ]}
+                  onPress={() => {
+                    setMerchantId(m.id);
+                    loadSummary(true);
+                  }}
                 >
                   <Text
                     style={[
-                      styles.statusPillText,
-                      !summary.subscription.canEarn && { color: colors.error },
+                      styles.merchantChipText,
+                      active && styles.merchantChipTextActive,
                     ]}
                   >
-                    {summary.subscription.state}
+                    {m.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {summary ? (
+          <View style={styles.subBanner}>
+            <View>
+              <Text style={styles.subTitle}>
+                {summary.subscription.planName || t('loyalty.subDefault')}
+              </Text>
+              <Text style={styles.muted}>
+                {t('loyalty.activeProgsPartner', {
+                  count: summary.stats.activePrograms,
+                  tier: summary.merchant.coalitionPartner
+                    ? t('loyalty.raunPartner')
+                    : t('loyalty.standardMerchant'),
+                })}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.statusPill,
+                !summary.subscription.canEarn && styles.statusPillWarn,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  !summary.subscription.canEarn && { color: colors.error },
+                ]}
+              >
+                {summary.subscription.state}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.quickRow}>
+          {canScan ? (
+            <TouchableOpacity
+              style={[styles.quickBtn, { backgroundColor: colors.primary }]}
+              onPress={() => navigation.navigate('LoyaltyScan')}
+            >
+              <ScanLine size={20} color="#FFFFFF" />
+              <Text style={styles.quickBtnTitle}>{t('home.scanVerify')}</Text>
+              <Text style={styles.quickBtnSub}>
+                {t('loyalty.awardOrRedeem')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {canCustomers ? (
+            <TouchableOpacity
+              style={[styles.quickBtn, { backgroundColor: colors.secondary }]}
+              onPress={() => navigation.navigate('LoyaltyCustomers')}
+            >
+              <Users size={20} color="#FFFFFF" />
+              <Text style={styles.quickBtnTitle}>{t('home.customers')}</Text>
+              <Text style={styles.quickBtnSub}>
+                {t('loyalty.balancesTiers')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {summary ? (
+          <View style={styles.statsGrid}>
+            <StatBox
+              label={t('home.totalMembers').replace('\n', ' ')}
+              value={String(summary.stats.totalMembers)}
+            />
+            <StatBox
+              label={t('loyalty.active30Header')}
+              value={String(summary.stats.activeMembers)}
+            />
+            <StatBox
+              label={t('home.pointsIssued').replace('\n', ' ')}
+              value={String(summary.stats.pointsIssued)}
+            />
+            <StatBox
+              label={t('home.stampsCount', { count: '' }).trim()}
+              value={String(summary.stats.stampsIssued)}
+            />
+            <StatBox
+              label={t('loyalty.redeemedHeader')}
+              value={String(summary.stats.rewardsRedeemed)}
+            />
+            <StatBox
+              label={t('loyalty.newMembersHeader')}
+              value={String(summary.stats.newMembers)}
+            />
+          </View>
+        ) : null}
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{t('loyalty.managePortal')}</Text>
+          <View style={styles.portalGrid}>
+            {visiblePortalActions.map(({ labelKey, path, Icon }) => {
+              const label = t(labelKey);
+              return (
+                <TouchableOpacity
+                  key={path}
+                  style={styles.portalTile}
+                  onPress={() =>
+                    navigation.navigate('LoyaltyWebPortal', {
+                      path,
+                      title: label,
+                    })
+                  }
+                >
+                  <View style={styles.portalIcon}>
+                    <Icon size={18} color={colors.primary} />
+                  </View>
+                  <Text style={styles.portalLabel}>{label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {summary && summary.recentTransactions.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('home.recentActivity')}</Text>
+            {summary.recentTransactions.map(tx => (
+              <View key={tx.id} style={styles.txRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.txCustomer}>{tx.customerName}</Text>
+                  <Text style={styles.muted}>
+                    {tx.programName} · {formatTxDelta(tx)}
+                    {tx.rewardName ? ` · ${tx.rewardName}` : ''}
                   </Text>
                 </View>
+                {canReverse &&
+                !tx.reversed &&
+                ['EARN', 'REDEEM', 'VOUCHER_REDEEMED'].includes(tx.type) ? (
+                  <TouchableOpacity
+                    style={styles.reverseBtn}
+                    onPress={() => handleReverse(tx.id)}
+                  >
+                    <RotateCcw size={13} color={colors.error} />
+                    <Text style={styles.reverseText}>
+                      {t('loyalty.reverseBtn')}
+                    </Text>
+                  </TouchableOpacity>
+                ) : tx.reversed ? (
+                  <Text style={styles.reversedTag}>{t('home.reversed')}</Text>
+                ) : null}
               </View>
-            ) : null}
-
-            <View style={styles.quickRow}>
-              {canScan ? (
-                <TouchableOpacity
-                  style={[styles.quickBtn, { backgroundColor: colors.primary }]}
-                  onPress={() => navigation.navigate('LoyaltyScan')}
-                >
-                  <ScanLine size={20} color="#FFFFFF" />
-                  <Text style={styles.quickBtnTitle}>
-                    {t('home.scanVerify')}
-                  </Text>
-                  <Text style={styles.quickBtnSub}>
-                    {t('loyalty.awardOrRedeem')}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-              {canCustomers ? (
-                <TouchableOpacity
-                  style={[styles.quickBtn, { backgroundColor: colors.secondary }]}
-                  onPress={() => navigation.navigate('LoyaltyCustomers')}
-                >
-                  <Users size={20} color="#FFFFFF" />
-                  <Text style={styles.quickBtnTitle}>
-                    {t('home.customers')}
-                  </Text>
-                  <Text style={styles.quickBtnSub}>
-                    {t('loyalty.balancesTiers')}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            {summary ? (
-              <View style={styles.statsGrid}>
-                <StatBox
-                  label={t('home.totalMembers').replace('\n', ' ')}
-                  value={String(summary.stats.totalMembers)}
-                />
-                <StatBox
-                  label={t('loyalty.active30Header')}
-                  value={String(summary.stats.activeMembers)}
-                />
-                <StatBox
-                  label={t('home.pointsIssued').replace('\n', ' ')}
-                  value={String(summary.stats.pointsIssued)}
-                />
-                <StatBox
-                  label={t('home.stampsCount', { count: '' }).trim()}
-                  value={String(summary.stats.stampsIssued)}
-                />
-                <StatBox
-                  label={t('loyalty.redeemedHeader')}
-                  value={String(summary.stats.rewardsRedeemed)}
-                />
-                <StatBox
-                  label={t('loyalty.newMembersHeader')}
-                  value={String(summary.stats.newMembers)}
-                />
-              </View>
-            ) : null}
-
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>
-                {t('loyalty.managePortal')}
-              </Text>
-              <View style={styles.portalGrid}>
-                {visiblePortalActions.map(({ labelKey, path, Icon }) => {
-                  const label = t(labelKey);
-                  return (
-                    <TouchableOpacity
-                      key={path}
-                      style={styles.portalTile}
-                      onPress={() =>
-                        navigation.navigate('LoyaltyWebPortal', {
-                          path,
-                          title: label,
-                        })
-                      }
-                    >
-                      <View style={styles.portalIcon}>
-                        <Icon size={18} color={colors.primary} />
-                      </View>
-                      <Text style={styles.portalLabel}>{label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {summary && summary.recentTransactions.length > 0 ? (
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>
-                  {t('home.recentActivity')}
-                </Text>
-                {summary.recentTransactions.map(tx => (
-                  <View key={tx.id} style={styles.txRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.txCustomer}>{tx.customerName}</Text>
-                      <Text style={styles.muted}>
-                        {tx.programName} · {formatTxDelta(tx)}
-                        {tx.rewardName ? ` · ${tx.rewardName}` : ''}
-                      </Text>
-                    </View>
-                    {canReverse &&
-                    !tx.reversed &&
-                    ['EARN', 'REDEEM', 'VOUCHER_REDEEMED'].includes(tx.type) ? (
-                      <TouchableOpacity
-                        style={styles.reverseBtn}
-                        onPress={() => handleReverse(tx.id)}
-                      >
-                        <RotateCcw size={13} color={colors.error} />
-                        <Text style={styles.reverseText}>
-                          {t('loyalty.reverseBtn')}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : tx.reversed ? (
-                      <Text style={styles.reversedTag}>
-                        {t('home.reversed')}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </>
-        )}
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -521,7 +530,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   body: { padding: 14, paddingBottom: 110, gap: 12 },
-  center: { paddingVertical: 60, alignItems: 'center' },
+  syncBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 14,
@@ -595,7 +614,12 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 4,
   },
-  quickBtnTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', marginTop: 4 },
+  quickBtnTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 4,
+  },
   quickBtnSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11 },
   statsGrid: {
     flexDirection: 'row',

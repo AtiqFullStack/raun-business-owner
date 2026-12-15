@@ -31,12 +31,15 @@ export default function KeyboardWrapper({
   keyboardVerticalOffset = 0,
   dismissOnTap = true,
   scrollResetKey,
+  androidOnly = false,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
   keyboardVerticalOffset?: number;
   dismissOnTap?: boolean;
   scrollResetKey?: string | number;
+  /** Skip the iOS padding, e.g. for a WebView, which moves its own inputs on iOS. */
+  androidOnly?: boolean;
 }) {
   const scrollRef = useRef<ScrollView>(null);
   const containerRef = useRef<View>(null);
@@ -95,7 +98,7 @@ export default function KeyboardWrapper({
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={keyboardVerticalOffset}
-      enabled={Platform.OS === 'ios'}
+      enabled={Platform.OS === 'ios' && !androidOnly}
       style={styles.container}
     >
       <View

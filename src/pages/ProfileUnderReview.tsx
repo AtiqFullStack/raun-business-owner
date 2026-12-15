@@ -7,17 +7,16 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../styles/theme';
 import { vw, vh } from '../utils/responsive';
 import { resetTo } from '../navigation/navigationRef';
 import { profileUnderReviewImage } from '../assets/img';
 import { useAuth } from '../store/useAuth';
 import { useT } from '../i18n';
+import { HEADER_TOP_GAP } from '../components/CommonHeader';
 
 export default function ProfileUnderReview() {
   const { t } = useT();
-  const insets = useSafeAreaInsets();
   const logout = useAuth(state => state.logout);
 
   const handleBackToLogin = () => {
@@ -29,7 +28,7 @@ export default function ProfileUnderReview() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
-      <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
+      <View style={[styles.header, { paddingTop: 14 + HEADER_TOP_GAP }]}>
         <Text style={styles.headerTitle}>{t('onb.reviewTitle')}</Text>
         <Text style={styles.headerSubtitle}>{t('onb.reviewSubHeader')}</Text>
       </View>

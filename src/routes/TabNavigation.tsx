@@ -154,6 +154,9 @@ export default function MainStack() {
           component={LoyaltyTab}
           options={{
             title: t('tabs.loyalty'),
+            // Leaving the tab closes any opened portal/scan screen, so coming
+            // back always shows the Loyalty hub with its widgets.
+            popToTopOnBlur: true,
             tabBarLabel: ({ focused, color }) => (
               <TabLabel
                 label={t('tabs.loyalty')}

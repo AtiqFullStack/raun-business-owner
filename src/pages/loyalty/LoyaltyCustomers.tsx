@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -49,16 +50,22 @@ export default function LoyaltyCustomers({ navigation }: Props) {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<MerchantCustomerItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const load = useCallback(
-    async (q: string) => {
-      setLoading(true);
+    async (q: string, pull = false) => {
+      // Only the newest search may update the list: slower old replies are dropped.
+      const id = ++requestId.current;
+      if (pull) setRefreshing(true);
+      else setLoading(true);
       setError(null);
       try {
         const list = await fetchMerchantCustomers(q);
-        setItems(list);
+        if (id === requestId.current) setItems(list);
       } catch (err) {
+        if (id !== requestId.current) return;
         if (isLoyaltyUnauthorized(err)) {
           clearLoyaltySession();
           showToast(t('loyalty.sessionExpired'), 'error');
@@ -67,7 +74,10 @@ export default function LoyaltyCustomers({ navigation }: Props) {
         }
         setError(extractLoyaltyError(err));
       } finally {
-        setLoading(false);
+        if (id === requestId.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [clearLoyaltySession, showToast, navigation, t],
@@ -107,13 +117,16 @@ export default function LoyaltyCustomers({ navigation }: Props) {
           onChangeText={setQuery}
           autoCapitalize="none"
         />
+        {loading && items.length > 0 ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : null}
       </View>
 
       {error ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{error}</Text>
         </View>
-      ) : loading ? (
+      ) : loading && items.length === 0 ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -122,6 +135,16 @@ export default function LoyaltyCustomers({ navigation }: Props) {
           data={items}
           keyExtractor={item => item.id}
           contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => load(query.trim(), true)}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+            />
+          }
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.card}

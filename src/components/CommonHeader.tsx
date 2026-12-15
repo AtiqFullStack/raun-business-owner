@@ -10,11 +10,13 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors } from '../styles/theme';
 
 type HeaderSlot = React.ReactNode;
+
+/** Extra space between the status bar and a screen's top header. */
+export const HEADER_TOP_GAP = 10;
 
 export type CommonHeaderProps = {
   title?: HeaderSlot;
@@ -63,8 +65,9 @@ export function CommonHeader({
   childrenContainerStyle,
   bottomContainerStyle,
 }: CommonHeaderProps) {
-  const insets = useSafeAreaInsets();
-  const resolvedTopPadding = topPadding + (useSafeAreaTop ? insets.top : 0);
+  // The root view in App.tsx already clears the status bar (insets.top); adding the
+  // full inset again doubled the gap. Screen-top headers just get a little extra air.
+  const resolvedTopPadding = topPadding + (useSafeAreaTop ? HEADER_TOP_GAP : 0);
 
   return (
     <View

@@ -40,6 +40,7 @@ import { colors } from '../styles/theme';
 import Logo from '../assets/svg/Logo.svg';
 import { useT } from '../i18n';
 import { LanguagePill } from '../components/LanguageSwitcher';
+import { HEADER_TOP_GAP } from '../components/CommonHeader';
 
 function OptionalIcon({
   Icon,
@@ -92,8 +93,7 @@ const AVATAR_TINTS = ['#E7D1DF', '#FFF0C9', '#D6E5E8', '#DDF3F0'];
 function BusinessHomeScreen() {
   const { t, language } = useT();
   const insets = useSafeAreaInsets();
-  const navigation =
-    useNavigation<BottomTabNavigationProp<MainTabParamList>>();
+  const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const logout = useAuth(state => state.logout);
   const appToken = useAuth(state => state.token);
   const ownerUserId = useAuth(state => state.user?.id ?? null);
@@ -191,7 +191,9 @@ function BusinessHomeScreen() {
         ? String(loyaltySummary.stats.rewardsRedeemed)
         : '--',
       hint: loyaltySummary
-        ? t('home.programsCount', { count: loyaltySummary.stats.activePrograms })
+        ? t('home.programsCount', {
+            count: loyaltySummary.stats.activePrograms,
+          })
         : t('home.days30'),
       accent: false,
     },
@@ -204,6 +206,7 @@ function BusinessHomeScreen() {
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
+          initial: false,
           params: { path: '/merchant/programs', title: t('web.path.programs') },
         }),
     },
@@ -213,7 +216,11 @@ function BusinessHomeScreen() {
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
-          params: { path: '/merchant/campaigns', title: t('web.path.campaigns') },
+          initial: false,
+          params: {
+            path: '/merchant/campaigns',
+            title: t('web.path.campaigns'),
+          },
         }),
     },
     {
@@ -222,6 +229,7 @@ function BusinessHomeScreen() {
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
+          initial: false,
           params: { path: '/merchant/staff', title: t('web.path.staff') },
         }),
     },
@@ -231,7 +239,11 @@ function BusinessHomeScreen() {
       onPress: () =>
         navigation.navigate('Loyalty', {
           screen: 'LoyaltyWebPortal',
-          params: { path: '/merchant/subscription', title: t('web.path.subscription') },
+          initial: false,
+          params: {
+            path: '/merchant/subscription',
+            title: t('web.path.subscription'),
+          },
         }),
     },
   ];
@@ -242,7 +254,7 @@ function BusinessHomeScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
-      <View style={[styles.hero, { paddingTop: insets.top }]}>
+      <View style={[styles.hero, { paddingTop: HEADER_TOP_GAP }]}>
         <View style={styles.topBar}>
           <TouchableOpacity
             style={styles.iconButton}
@@ -354,6 +366,7 @@ function BusinessHomeScreen() {
               onPress={() =>
                 navigation.navigate('Loyalty', {
                   screen: 'LoyaltyScan',
+                  initial: false,
                 })
               }
             >
@@ -369,14 +382,20 @@ function BusinessHomeScreen() {
               }
             >
               <OptionalIcon Icon={Users} size={14} color={colors.primary} />
-              <Text style={styles.loyaltyOutlineText}>{t('home.customers')}</Text>
+              <Text style={styles.loyaltyOutlineText}>
+                {t('home.customers')}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.loyaltyOutlineBtn}
               onPress={() =>
                 navigation.navigate('Loyalty', {
                   screen: 'LoyaltyWebPortal',
-                  params: { path: '/merchant', title: t('home.merchantWebPortal') },
+                  initial: false,
+                  params: {
+                    path: '/merchant',
+                    title: t('home.merchantWebPortal'),
+                  },
                 })
               }
             >
@@ -440,9 +459,7 @@ function BusinessHomeScreen() {
             ))
           ) : (
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
-                {t('home.noTxsConnected')}
-              </Text>
+              <Text style={styles.emptyText}>{t('home.noTxsConnected')}</Text>
             </View>
           )}
         </View>
@@ -539,7 +556,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '800',
   },
-  statHint: { marginTop: 2, color: colors.success, fontSize: 9, lineHeight: 12 },
+  statHint: {
+    marginTop: 2,
+    color: colors.success,
+    fontSize: 9,
+    lineHeight: 12,
+  },
   statHintAccent: { color: colors.secondary },
   sectionTitle: {
     marginBottom: 8,
@@ -591,7 +613,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  loyaltyOutlineText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  loyaltyOutlineText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
   shortcutRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   shortcutCard: {
     flex: 1,
