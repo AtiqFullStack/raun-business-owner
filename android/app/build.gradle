@@ -74,6 +74,16 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def localProps = new Properties()
+if (rootProject.file("local.properties").exists()) {
+    rootProject.file("local.properties").withInputStream { localProps.load(it) }
+}
+def mapsApiKey = localProps.getProperty("MAPS_API_KEY") ?:
+    (project.findProperty("MAPS_API_KEY") ?: System.getenv("MAPS_API_KEY") ?: "")
+if (!mapsApiKey) {
+    logger.warn("MAPS_API_KEY is not set: Google Maps screens will crash. Add it to android/local.properties.")
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -86,6 +96,9 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // Google Maps key: android/local.properties (MAPS_API_KEY=...), a Gradle
+        // property, or the MAPS_API_KEY environment variable. Kept out of git.
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
     signingConfigs {
         debug {

@@ -42,5 +42,19 @@ export function useOwnerPlacesService() {
     },
     [fetchData],
   );
-  return { search, details };
+  const reverse = useCallback(
+    async (coordinates: MapCoordinates) => {
+      const response = await fetchData<OwnerPlace>({
+        url: '/business-owners/places/reverse',
+        method: 'POST',
+        data: coordinates,
+        service: false,
+      });
+      if (!isApiSuccess(response.success))
+        throw new Error(response.message || 'Unable to find this address.');
+      return response.data;
+    },
+    [fetchData],
+  );
+  return { search, details, reverse };
 }

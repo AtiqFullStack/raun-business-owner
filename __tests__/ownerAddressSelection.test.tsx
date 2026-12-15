@@ -1,6 +1,6 @@
 jest.mock('lucide-react-native', () =>
   Object.fromEntries(
-    ['ArrowUpRight', 'Check', 'ChevronRight', 'MapPin', 'Search', 'X'].map(
+    ['ArrowUpRight', 'Check', 'ChevronRight', 'LocateFixed', 'MapPin', 'MapPinned', 'Search', 'X'].map(
       name => [name, () => null],
     ),
   ),

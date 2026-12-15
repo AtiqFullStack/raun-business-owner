@@ -40,6 +40,15 @@ export type BusinessAndCuisineType = {
   __v: number;
 };
 
+/** Active business type with the label and options owners choose under it (e.g. Restaurant → Cuisine). */
+export type BusinessTypeOption = {
+  _id: string;
+  name: string;
+  subTypeLabel?: string;
+  subTypeLabelMs?: string;
+  subTypes: Array<{ _id: string; name: string }>;
+};
+
 export type BusinessAndCuisineTypesResponse = {
   businessTypes: BusinessAndCuisineType[];
   cuisineTypes: BusinessAndCuisineType[];
@@ -66,6 +75,8 @@ export type BusinessOwnerAuthPayload = {
   businessName?: string;
   cuisineType?: string;
   businessType?: string;
+  businessTypeId?: string;
+  subTypeIds?: string[];
   fullName?: string;
   professionalTitle?: string;
   demandServiceTypeId?: string;
@@ -235,6 +246,15 @@ export const useBusinessOwnerService = () => {
     });
   }, [fetchData]);
 
+  /** Active business types, each with its sub type label and options. */
+  const getBusinessTypes = useCallback(() => {
+    return fetchData<BusinessTypeOption[]>({
+      url: '/business-owners/business-types',
+      method: 'GET',
+      service: false,
+    });
+  }, [fetchData]);
+
   const updateBusinessHours = useCallback(
     (businessHours: BusinessHourPayload[]) => {
       return fetchData({
@@ -295,6 +315,7 @@ export const useBusinessOwnerService = () => {
     resetPassword,
     authenticateOwner,
     getBusinessAndCuisineTypes,
+    getBusinessTypes,
     getDemandServiceTypes,
     updateBusinessHours,
     updateBusinessDocuments,

@@ -38,7 +38,7 @@ const getAndroidLocationPermission = async () => {
   return granted === PermissionsAndroid.RESULTS.GRANTED;
 };
 
-const getLocation = async (): Promise<LocationCoords> => {
+export const getLocation = async (): Promise<LocationCoords> => {
   const hasPermission = await getAndroidLocationPermission();
 
   if (!hasPermission) {

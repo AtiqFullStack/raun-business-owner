@@ -110,9 +110,9 @@ type LoginFieldErrors = {
 export default function Login() {
   const { t } = useT();
   const [isSignup, setIsSignup] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [email, setEmail] = React.useState('');
-  const [password, setPassword] = React.useState('');
+  const [phoneNumber, setPhoneNumber] = useState('9722038950');
+  const [email, setEmail] = React.useState('9722038950@mailizator.com');
+  const [password, setPassword] = React.useState('123456');
   const [error, setError] = React.useState('');
   const [fieldErrors, setFieldErrors] = React.useState<LoginFieldErrors>({});
   const login = useAuth(state => state.login);

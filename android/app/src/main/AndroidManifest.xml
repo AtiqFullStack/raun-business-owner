@@ -31,8 +31,8 @@
         </intent-filter>
       </activity>
 
-       <!-- <meta-data
-     android:name="com.google.android.geo.API_KEY"
-     android:value="Your Google maps API Key Here"/> -->
+      <meta-data
+        android:name="com.google.android.geo.API_KEY"
+        android:value="${mapsApiKey}"/>
     </application>
 </manifest>

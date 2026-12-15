@@ -31,6 +31,7 @@ import {
   useBusinessOwnerService,
   type BusinessOwner,
   type BusinessHourPayload,
+  type BusinessTypeOption,
   type UploadFile,
 } from '../services/businessOwnerService';
 
@@ -46,8 +47,8 @@ type PickerTarget =
 type BusinessForm = {
   businessPhoto: UploadFile | null;
   businessName: string;
-  cuisineType: string;
-  businessType: string;
+  businessTypeId: string;
+  subTypeIds: string[];
 };
 
 type LocationForm = {
@@ -114,7 +115,10 @@ const STEP_META: Record<
   },
 };
 
-type Translator = (key: TranslationKey) => string;
+type Translator = (
+  key: TranslationKey,
+  params?: Record<string, string | number>,
+) => string;
 
 const DAYS = [
   'MONDAY',
@@ -144,7 +148,22 @@ const DEFAULT_HOURS: Record<string, DayHours> = {
 
 const isBlank = (value: string) => value.trim() === '';
 
-const validateBusinessDetails = (form: BusinessForm, t: Translator) => {
+/** Label for a business type's sub types, e.g. "Cuisine" for Restaurant. */
+const subTypeLabelFor = (
+  type: BusinessTypeOption | undefined,
+  language: string,
+  t: Translator,
+) =>
+  (language === 'ms' ? type?.subTypeLabelMs?.trim() : '') ||
+  type?.subTypeLabel?.trim() ||
+  t('onb.subTypes');
+
+const validateBusinessDetails = (
+  form: BusinessForm,
+  selectedType: BusinessTypeOption | undefined,
+  subTypeLabel: string,
+  t: Translator,
+) => {
   const errors: BusinessFormErrors = {};
 
   if (!form.businessPhoto) {
@@ -153,11 +172,10 @@ const validateBusinessDetails = (form: BusinessForm, t: Translator) => {
   if (isBlank(form.businessName)) {
     errors.businessName = t('onb.errName');
   }
-  if (isBlank(form.cuisineType)) {
-    errors.cuisineType = t('onb.errCuisine');
-  }
-  if (isBlank(form.businessType)) {
-    errors.businessType = t('onb.errBizType');
+  if (isBlank(form.businessTypeId) || !selectedType) {
+    errors.businessTypeId = t('onb.errBizType');
+  } else if (selectedType.subTypes.length > 0 && form.subTypeIds.length === 0) {
+    errors.subTypeIds = t('onb.errSubType', { label: subTypeLabel.toLowerCase() });
   }
 
   return errors;
@@ -241,7 +259,7 @@ const validateDocuments = (form: DocumentForm, t: Translator) => {
 const hasErrors = (errors: object) => Object.keys(errors).length > 0;
 
 export default function BusinessInfoOwner({ route }: Props) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [currentStep, setCurrentStep] = useState<Step>(
     route.params?.initialStep || 1,
   );
@@ -251,7 +269,7 @@ export default function BusinessInfoOwner({ route }: Props) {
   const showToast = useToast(state => state.showToast);
   const {
     authenticateOwner,
-    getBusinessAndCuisineTypes,
+    getBusinessTypes,
     updateBusinessHours,
     updateBusinessDocuments,
     loading,
@@ -261,23 +279,22 @@ export default function BusinessInfoOwner({ route }: Props) {
   const [businessForm, setBusinessForm] = useState<BusinessForm>({
     businessPhoto: null,
     businessName: '',
-    cuisineType: '',
-    businessType: '',
+    businessTypeId: '',
+    subTypeIds: [],
   });
   const [businessErrors, setBusinessErrors] = useState<BusinessFormErrors>({});
-  const [cuisineOptions, setCuisineOptions] = useState<
-    { label: string; value: string }[]
-  >([]);
-  const [businessTypeOptions, setBusinessTypeOptions] = useState<
-    { label: string; value: string }[]
-  >([]);
+  const [businessTypes, setBusinessTypes] = useState<BusinessTypeOption[]>([]);
+  const selectedBusinessType = businessTypes.find(
+    type => type._id === businessForm.businessTypeId,
+  );
+  const subTypeLabel = subTypeLabelFor(selectedBusinessType, language, t);
 
   useEffect(() => {
-    const loadBusinessAndCuisineTypes = async () => {
+    const loadBusinessTypes = async () => {
       try {
-        const response = await getBusinessAndCuisineTypes();
+        const response = await getBusinessTypes();
 
-        if (!isApiSuccess(response.success) || !response.data) {
+        if (!isApiSuccess(response.success) || !Array.isArray(response.data)) {
           showToast(
             response.message || t('onb.errLoadTypes'),
             'error',
@@ -285,16 +302,10 @@ export default function BusinessInfoOwner({ route }: Props) {
           return;
         }
 
-        setCuisineOptions(
-          response.data.cuisineTypes.map(type => ({
-            label: type.name,
-            value: type.name,
-          })),
-        );
-        setBusinessTypeOptions(
-          response.data.businessTypes.map(type => ({
-            label: type.name,
-            value: type.name,
+        setBusinessTypes(
+          response.data.map(type => ({
+            ...type,
+            subTypes: Array.isArray(type.subTypes) ? type.subTypes : [],
           })),
         );
       } catch (err) {
@@ -306,8 +317,8 @@ export default function BusinessInfoOwner({ route }: Props) {
       }
     };
 
-    loadBusinessAndCuisineTypes();
-  }, [getBusinessAndCuisineTypes, showToast, t]);
+    loadBusinessTypes();
+  }, [getBusinessTypes, showToast, t]);
 
   const [locationForm, setLocationForm] = useState<LocationForm>({
     address: '',
@@ -360,11 +371,32 @@ export default function BusinessInfoOwner({ route }: Props) {
   };
 
   const updateBusinessField = (
-    field: Exclude<keyof BusinessForm, 'businessPhoto'>,
+    field: 'businessName' | 'businessTypeId',
     value: string,
   ) => {
-    setBusinessForm(prev => ({ ...prev, [field]: value }));
-    setBusinessErrors(prev => ({ ...prev, [field]: undefined }));
+    setBusinessForm(prev => ({
+      ...prev,
+      [field]: value,
+      // Sub types belong to one business type, so changing the type clears them.
+      ...(field === 'businessTypeId' && value !== prev.businessTypeId
+        ? { subTypeIds: [] }
+        : {}),
+    }));
+    setBusinessErrors(prev => ({
+      ...prev,
+      [field]: undefined,
+      ...(field === 'businessTypeId' ? { subTypeIds: undefined } : {}),
+    }));
+  };
+
+  const toggleSubType = (subTypeId: string) => {
+    setBusinessForm(prev => ({
+      ...prev,
+      subTypeIds: prev.subTypeIds.includes(subTypeId)
+        ? prev.subTypeIds.filter(id => id !== subTypeId)
+        : [...prev.subTypeIds, subTypeId],
+    }));
+    setBusinessErrors(prev => ({ ...prev, subTypeIds: undefined }));
   };
 
   const updateLocationField = (
@@ -395,7 +427,12 @@ export default function BusinessInfoOwner({ route }: Props) {
 
   const handleBusinessAuthSubmit = async () => {
     const authDraft = route.params?.authDraft;
-    const businessValidationErrors = validateBusinessDetails(businessForm, t);
+    const businessValidationErrors = validateBusinessDetails(
+      businessForm,
+      selectedBusinessType,
+      subTypeLabel,
+      t,
+    );
     const locationValidationErrors = validateLocationDetails(locationForm, t);
 
     setBusinessErrors(businessValidationErrors);
@@ -417,8 +454,7 @@ export default function BusinessInfoOwner({ route }: Props) {
 
     if (
       !businessForm.businessName ||
-      !businessForm.cuisineType ||
-      !businessForm.businessType ||
+      !selectedBusinessType ||
       !businessForm.businessPhoto ||
       !locationForm.address ||
       !locationForm.area ||
@@ -438,8 +474,14 @@ export default function BusinessInfoOwner({ route }: Props) {
         type: authDraft.type,
         businessPhoto: businessForm.businessPhoto,
         businessName: businessForm.businessName,
-        cuisineType: businessForm.cuisineType,
-        businessType: businessForm.businessType,
+        businessTypeId: selectedBusinessType._id,
+        businessType: selectedBusinessType.name,
+        subTypeIds: businessForm.subTypeIds,
+        // Names too, for servers that predate sub types.
+        cuisineType: selectedBusinessType.subTypes
+          .filter(subType => businessForm.subTypeIds.includes(subType._id))
+          .map(subType => subType.name)
+          .join(', '),
         address: locationForm.address,
         area: locationForm.area,
         city: locationForm.city,
@@ -546,7 +588,12 @@ export default function BusinessInfoOwner({ route }: Props) {
 
   const handleContinue = () => {
     if (currentStep === 1) {
-      const validationErrors = validateBusinessDetails(businessForm, t);
+      const validationErrors = validateBusinessDetails(
+      businessForm,
+      selectedBusinessType,
+      subTypeLabel,
+      t,
+    );
       setBusinessErrors(validationErrors);
 
       if (hasErrors(validationErrors)) {
@@ -635,9 +682,11 @@ export default function BusinessInfoOwner({ route }: Props) {
             <BusinessDetailsStep
               form={businessForm}
               errors={businessErrors}
-              cuisineOptions={cuisineOptions}
-              businessTypeOptions={businessTypeOptions}
+              businessTypes={businessTypes}
+              selectedType={selectedBusinessType}
+              subTypeLabel={subTypeLabel}
               onFormChange={updateBusinessField}
+              onToggleSubType={toggleSubType}
               onPickPhoto={() => openPicker('businessPhoto')}
             />
           )}
@@ -739,15 +788,30 @@ export default function BusinessInfoOwner({ route }: Props) {
   );
 }
 
+const TOTAL_STEPS = 4;
+
 function OwnerStepper({ currentStep }: { currentStep: Step }) {
+  const { t } = useT();
   return (
-    <View style={styles.stepper}>
-      <View style={styles.stepperTrack}>
-        <View
-          style={[styles.stepperFill, { width: `${(currentStep / 4) * 100}%` }]}
-        />
+    <View
+      style={styles.stepper}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 1, max: TOTAL_STEPS, now: currentStep }}
+    >
+      <View style={styles.stepperBars}>
+        {Array.from({ length: TOTAL_STEPS }, (_, index) => (
+          <View
+            key={index}
+            style={[
+              styles.stepperTrack,
+              index < currentStep && styles.stepperTrackDone,
+            ]}
+          />
+        ))}
       </View>
-      <View style={styles.stepperTrack} />
+      <Text style={styles.stepperText}>
+        {t('onb.stepOf', { current: currentStep, total: TOTAL_STEPS })}
+      </Text>
     </View>
   );
 }
@@ -796,19 +860,20 @@ function UploadBox({
 function BusinessDetailsStep({
   form,
   errors,
-  cuisineOptions,
-  businessTypeOptions,
+  businessTypes,
+  selectedType,
+  subTypeLabel,
   onFormChange,
+  onToggleSubType,
   onPickPhoto,
 }: {
   form: BusinessForm;
   errors: BusinessFormErrors;
-  cuisineOptions: { label: string; value: string }[];
-  businessTypeOptions: { label: string; value: string }[];
-  onFormChange: (
-    field: Exclude<keyof BusinessForm, 'businessPhoto'>,
-    value: string,
-  ) => void;
+  businessTypes: BusinessTypeOption[];
+  selectedType: BusinessTypeOption | undefined;
+  subTypeLabel: string;
+  onFormChange: (field: 'businessName' | 'businessTypeId', value: string) => void;
+  onToggleSubType: (subTypeId: string) => void;
   onPickPhoto: () => void;
 }) {
   const { t } = useT();
@@ -834,25 +899,48 @@ function BusinessDetailsStep({
         error={errors.businessName}
       />
       <Select
-        label={t('onb.cuisineType')}
-        placeholder=""
-        options={cuisineOptions}
-        value={form.cuisineType}
-        onChange={value => onFormChange('cuisineType', value)}
-        containerStyle={styles.fieldSpacing}
-        labelStyle={styles.compactLabel}
-        error={errors.cuisineType}
-      />
-      <Select
         label={t('onb.businessType')}
         placeholder=""
-        options={businessTypeOptions}
-        value={form.businessType}
-        onChange={value => onFormChange('businessType', value)}
+        options={businessTypes.map(type => ({
+          label: type.name,
+          value: type._id,
+        }))}
+        value={form.businessTypeId}
+        onChange={value => onFormChange('businessTypeId', value)}
         containerStyle={styles.fieldSpacing}
         labelStyle={styles.compactLabel}
-        error={errors.businessType}
+        error={errors.businessTypeId}
       />
+      {selectedType && selectedType.subTypes.length > 0 ? (
+        <View style={styles.fieldSpacing}>
+          <Text style={styles.compactLabel}>{subTypeLabel}</Text>
+          <Text style={styles.subTypeHint}>{t('onb.subTypesHint')}</Text>
+          <View style={styles.chipWrap}>
+            {selectedType.subTypes.map(subType => {
+              const selected = form.subTypeIds.includes(subType._id);
+              return (
+                <TouchableOpacity
+                  key={subType._id}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                  onPress={() => onToggleSubType(subType._id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: selected }}
+                  accessibilityLabel={subType.name}
+                >
+                  <Text
+                    style={[styles.chipText, selected && styles.chipTextSelected]}
+                  >
+                    {subType.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {errors.subTypeIds ? (
+            <Text style={styles.errorText}>{errors.subTypeIds}</Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1020,21 +1108,26 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   stepper: {
-    flexDirection: 'row',
-    gap: 24,
     marginTop: 24,
+  },
+  stepperBars: {
+    flexDirection: 'row',
+    gap: 8,
   },
   stepperTrack: {
     flex: 1,
     height: 5,
     borderRadius: 8,
-    backgroundColor: colors.textLight,
-    overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
   },
-  stepperFill: {
-    height: '100%',
-    borderRadius: 8,
+  stepperTrackDone: {
     backgroundColor: colors.secondary,
+  },
+  stepperText: {
+    marginTop: 8,
+    color: colors.textLight,
+    fontSize: 12,
+    fontWeight: '600',
   },
   content: {
     flexGrow: 1,
@@ -1060,6 +1153,37 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     marginBottom: 8,
+  },
+  subTypeHint: {
+    color: colors.textMuted,
+    fontSize: 11,
+    marginTop: -4,
+    marginBottom: 8,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: colors.textLight,
+  },
+  chipSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  chipText: {
+    color: colors.textDark,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  chipTextSelected: {
+    color: colors.textLight,
   },
   inputField: {
     marginBottom: 18,

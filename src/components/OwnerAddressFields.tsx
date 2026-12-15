@@ -19,6 +19,7 @@ import {
   Check,
   ChevronRight,
   MapPin,
+  MapPinned,
   Search,
   X,
 } from 'lucide-react-native';
@@ -28,6 +29,7 @@ import {
   type PlaceSuggestion,
 } from '../services/ownerPlacesService';
 import type { MapCoordinates } from './Map';
+import MapPinPicker from './MapPinPicker';
 type Field = 'address' | 'area' | 'city' | 'pinCode';
 type Props = {
   value: Record<Field, string> & { coordinates?: MapCoordinates | null };
@@ -51,6 +53,7 @@ export default function OwnerAddressFields({
   const [selecting, setSelecting] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [mapOpen, setMapOpen] = useState(false);
   const session = useRef('');
   const version = useRef(0);
   useEffect(() => {
@@ -192,11 +195,52 @@ export default function OwnerAddressFields({
         onChangeText={text => onChange('pinCode', text)}
         error={errors.pinCode}
       />
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.mapButton, value.coordinates && styles.mapButtonDone]}
+        onPress={() => setMapOpen(true)}
+      >
+        <View style={styles.mapButtonIcon}>
+          <MapPinned size={22} color={colors.primary} />
+        </View>
+        <View style={styles.mapButtonText}>
+          <Text style={styles.mapButtonTitle}>
+            {value.coordinates ? 'Adjust pin on map' : 'Pin location on map'}
+          </Text>
+          <Text style={styles.mapButtonSub}>
+            {value.coordinates
+              ? `Pinned at ${value.coordinates.latitude.toFixed(
+                  5,
+                )}, ${value.coordinates.longitude.toFixed(5)}`
+              : 'Drop a pin on Google Maps to fill your address'}
+          </Text>
+        </View>
+        {value.coordinates ? (
+          <Check size={18} color={colors.primary} />
+        ) : (
+          <ChevronRight size={18} color={colors.textMuted} />
+        )}
+      </TouchableOpacity>
       <Text style={styles.hint}>
         {value.coordinates
           ? 'Location added. Customers nearby can find your services.'
-          : 'Choose an address or area from the search results to set your location.'}
+          : 'Search for your address above, or pin it on the map.'}
       </Text>
+      {mapOpen && (
+        <MapPinPicker
+          visible
+          initialCoordinates={value.coordinates}
+          onClose={() => setMapOpen(false)}
+          onConfirm={place => {
+            onChange('address', place.address);
+            onChange('area', place.area);
+            onChange('city', place.city);
+            onChange('pinCode', place.pinCode);
+            onCoordinatesChange(place.coordinates);
+            setMapOpen(false);
+          }}
+        />
+      )}
       {!!errors.coordinates && (
         <Text style={styles.error}>{errors.coordinates}</Text>
       )}
@@ -417,6 +461,30 @@ export default function OwnerAddressFields({
 }
 const styles = StyleSheet.create({
   field: { marginBottom: 18 },
+  mapButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 4,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    backgroundColor: '#014D4D0A',
+  },
+  mapButtonDone: { borderStyle: 'solid' },
+  mapButtonIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mapButtonText: { flex: 1 },
+  mapButtonTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  mapButtonSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   label: { color: colors.text, fontSize: 14 },
   trigger: {
     marginTop: 8,
