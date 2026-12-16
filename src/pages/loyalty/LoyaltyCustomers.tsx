@@ -26,20 +26,23 @@ import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyCustomers'>;
 
-function formatBalance(item: MerchantCustomerItem): string {
+function formatBalance(
+  item: MerchantCustomerItem,
+  t: ReturnType<typeof useT>['t'],
+): string {
   switch (item.programType) {
     case 'STAMP':
-      return `${item.stamps} stamps`;
+      return t('loyalty.deltaStamps', { n: item.stamps });
     case 'BUY_X_GET_Y':
-      return `${item.stamps} ${item.itemLabel || 'items'}`;
+      return `${item.stamps} ${item.itemLabel || t('scan.unitItems')}`;
     case 'VISIT':
-      return `${item.visits} visits`;
+      return t('loyalty.deltaVisits', { n: item.visits });
     case 'SPEND':
       return `B$ ${(item.spendProgressCents / 100).toFixed(2)}`;
     case 'CASHBACK':
-      return `B$ ${(item.cashbackBalanceCents / 100).toFixed(2)} cashback`;
+      return `B$ ${(item.cashbackBalanceCents / 100).toFixed(2)}`;
     default:
-      return `${item.points} pts`;
+      return t('loyalty.deltaPts', { n: item.points });
   }
 }
 
@@ -84,10 +87,10 @@ export default function LoyaltyCustomers({ navigation }: Props) {
   );
 
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       load(query.trim());
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [query, load]);
 
   return (
@@ -125,6 +128,12 @@ export default function LoyaltyCustomers({ navigation }: Props) {
       {error ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity
+            style={styles.retryBtn}
+            onPress={() => load(query.trim())}
+          >
+            <Text style={styles.retryText}>{t('common.retry')}</Text>
+          </TouchableOpacity>
         </View>
       ) : loading && items.length === 0 ? (
         <View style={styles.center}>
@@ -169,7 +178,7 @@ export default function LoyaltyCustomers({ navigation }: Props) {
                   </Text>
                 </View>
                 <View style={styles.balBadge}>
-                  <Text style={styles.balText}>{formatBalance(item)}</Text>
+                  <Text style={styles.balText}>{formatBalance(item, t)}</Text>
                 </View>
               </View>
               <View style={styles.cardFooter}>
@@ -268,4 +277,12 @@ const styles = StyleSheet.create({
   },
   errorText: { color: colors.error, fontSize: 13, textAlign: 'center' },
   emptyText: { color: colors.textMuted, fontSize: 13 },
+  retryBtn: {
+    marginTop: 12,
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  retryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
 });

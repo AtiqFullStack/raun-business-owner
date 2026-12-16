@@ -18,12 +18,21 @@ function resolveAsyncStorage(): StateStorage {
   }
 }
 
+export type LoyaltyBranch = { id: string; name: string };
+
 export type LoyaltyAuthState = {
   loyaltyToken: string | null;
   loyaltyPhone: string | null;
   merchantId: string | null;
   ownerUserId: string | null;
   portalUrl: string;
+  /** Branch that scans are recorded against (null = main shop / not chosen). */
+  branchId: string | null;
+  branches: LoyaltyBranch[];
+  /** Set when the staff member is tied to one branch; they cannot change it. */
+  lockedBranchId: string | null;
+  setBranches: (branches: LoyaltyBranch[], lockedBranchId: string | null) => void;
+  setBranchId: (branchId: string | null) => void;
   setLoyaltySession: (session: {
     token: string;
     phone: string;
@@ -57,6 +66,27 @@ export const useLoyaltyAuth = create<LoyaltyAuthState>()(
       merchantId: null,
       ownerUserId: null,
       portalUrl: LOYALTY_PORTAL_URL,
+      branchId: null,
+      branches: [],
+      lockedBranchId: null,
+
+      setBranches: (branches, lockedBranchId) =>
+        set(state => {
+          const keep =
+            state.branchId && branches.some(b => b.id === state.branchId)
+              ? state.branchId
+              : null;
+          return {
+            branches,
+            lockedBranchId,
+            // With exactly one branch there is nothing to choose.
+            branchId:
+              lockedBranchId ?? keep ?? (branches.length === 1 ? branches[0].id : null),
+          };
+        }),
+
+      setBranchId: branchId =>
+        set(state => (state.lockedBranchId ? {} : { branchId })),
 
       setLoyaltySession: ({ token, phone, merchantId, ownerUserId }) =>
         set(state => ({
@@ -67,7 +97,12 @@ export const useLoyaltyAuth = create<LoyaltyAuthState>()(
             ownerUserId !== undefined ? ownerUserId : state.ownerUserId,
         })),
 
-      setMerchantId: merchantId => set({ merchantId }),
+      setMerchantId: merchantId =>
+        set(state =>
+          state.merchantId === merchantId
+            ? {}
+            : { merchantId, branchId: null, branches: [], lockedBranchId: null },
+        ),
 
       setPortalUrl: url =>
         set({
@@ -80,6 +115,9 @@ export const useLoyaltyAuth = create<LoyaltyAuthState>()(
           loyaltyPhone: null,
           merchantId: null,
           ownerUserId: null,
+          branchId: null,
+          branches: [],
+          lockedBranchId: null,
         }),
     }),
     {

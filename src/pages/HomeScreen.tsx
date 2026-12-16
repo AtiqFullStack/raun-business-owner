@@ -129,6 +129,9 @@ function BusinessHomeScreen() {
       try {
         const res = await fetchMerchantSummary();
         setLoyaltySummary(res);
+        useLoyaltyAuth
+          .getState()
+          .setBranches(res.branches ?? [], res.staffBranchId ?? null);
       } catch (err) {
         if (isLoyaltyUnauthorized(err)) {
           clearLoyaltySession();

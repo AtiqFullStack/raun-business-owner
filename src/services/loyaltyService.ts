@@ -13,13 +13,41 @@ export type MerchantSummaryResponse = {
   };
   role: string;
   permissions: string[];
+  branches?: Array<{ id: string; name: string }>;
+  staffBranchId?: string | null;
   merchants: Array<{ id: string; name: string; role: string }>;
   subscription: {
     state: string;
     planName: string | null;
     currentPeriodEnd: string | null;
+    daysRemaining?: number;
+    graceEndsAt?: string | null;
+    autoRenew?: boolean;
     canEarn: boolean;
+    pendingPayment?: {
+      id: string;
+      amountCents: number;
+      invoiceNumber: string;
+      description: string;
+    } | null;
   };
+  programs?: Array<{
+    id: string;
+    name: string;
+    type: string;
+    status: string;
+    color: string | null;
+    members: number;
+    rewards: number;
+  }>;
+  insights?: {
+    returningCustomers: number;
+    redemptionRate: number;
+    repeatCustomerRate: number;
+    retentionRate: number;
+    topReward: { name: string; count: number } | null;
+    bestCampaign: { name: string; participations: number } | null;
+  } | null;
   stats: {
     activePrograms: number;
     totalMembers: number;
@@ -89,7 +117,8 @@ export type ScanLookupResponse =
           current: number;
           target: number | null;
           unit: string;
-          label: string;
+          ratio: number;
+          remaining: number | null;
         };
         needsAmount: boolean;
         rewards: Array<{
@@ -153,7 +182,8 @@ export function isLoyaltyUnauthorized(err: unknown): boolean {
 
 export function extractLoyaltyError(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const apiErr = (err.response?.data as { error?: { message?: string } })?.error;
+    const apiErr = (err.response?.data as { error?: { message?: string } })
+      ?.error;
     if (apiErr?.message) return apiErr.message;
     if (!err.response) {
       return 'Could not connect to the Loyalty server. Check your Portal URL and network.';
@@ -214,56 +244,114 @@ export async function lookupLoyaltyScan(code: string) {
   return data;
 }
 
+/** The branch the next scan action is recorded against (sent only when one is chosen). */
+function branchParam() {
+  const branchId = useLoyaltyAuth.getState().branchId;
+  return branchId ? { branchId } : {};
+}
+
 export function makeIdempotencyKey(prefix = 'app'): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+type CustomerLookup = Extract<ScanLookupResponse, { kind: 'customer' }>;
+
+/** Every write action can send back the refreshed customer, so a QR never has to be re-scanned. */
+export type ScanActionResponse = {
+  duplicate?: boolean;
+  summary?: string;
+  message?: string;
+  rewardName?: string;
+  raunPoints?: number | null;
+  lookup?: ScanLookupResponse;
+};
+
+export function refreshedCustomer(
+  res: ScanActionResponse,
+): CustomerLookup | null {
+  return res.lookup?.kind === 'customer' ? res.lookup : null;
+}
+
 export async function awardLoyaltyPurchase(input: {
   membershipId: string;
+  customerId?: string;
   purchaseCents?: number | null;
   quantity?: number | null;
 }) {
-  const { data } = await buildClient().post<{
-    duplicate?: boolean;
-    summary?: string;
-    raunPoints?: number | null;
-  }>('/api/v1/merchant/scan', {
-    action: 'award',
-    membershipId: input.membershipId,
-    ...(input.purchaseCents !== undefined && input.purchaseCents !== null
-      ? { purchaseCents: input.purchaseCents }
-      : {}),
-    ...(input.quantity !== undefined && input.quantity !== null
-      ? { quantity: input.quantity }
-      : {}),
-    idempotencyKey: makeIdempotencyKey('award'),
-  });
+  const { data } = await buildClient().post<ScanActionResponse>(
+    '/api/v1/merchant/scan',
+    {
+      action: 'award',
+      membershipId: input.membershipId,
+      customerId: input.customerId,
+      ...branchParam(),
+      ...(input.purchaseCents !== undefined && input.purchaseCents !== null
+        ? { purchaseCents: input.purchaseCents }
+        : {}),
+      ...(input.quantity !== undefined && input.quantity !== null
+        ? { quantity: input.quantity }
+        : {}),
+      idempotencyKey: makeIdempotencyKey('award'),
+    },
+  );
   return data;
 }
 
 export async function redeemLoyaltyReward(input: {
   membershipId: string;
   rewardId: string;
+  customerId?: string;
 }) {
-  const { data } = await buildClient().post<{
-    duplicate?: boolean;
-    summary?: string;
-  }>('/api/v1/merchant/scan', {
-    action: 'redeem',
-    membershipId: input.membershipId,
-    rewardId: input.rewardId,
-    idempotencyKey: makeIdempotencyKey('redeem'),
-  });
+  const { data } = await buildClient().post<ScanActionResponse>(
+    '/api/v1/merchant/scan',
+    {
+      action: 'redeem',
+      membershipId: input.membershipId,
+      rewardId: input.rewardId,
+      customerId: input.customerId,
+      ...branchParam(),
+      idempotencyKey: makeIdempotencyKey('redeem'),
+    },
+  );
   return data;
 }
 
-export async function redeemLoyaltyVoucher(code: string) {
-  const { data } = await buildClient().post<{
-    rewardName?: string;
-    summary?: string;
-  }>('/api/v1/merchant/scan', {
-    action: 'voucher',
-    code,
+export async function redeemLoyaltyVoucher(code: string, customerId?: string) {
+  const { data } = await buildClient().post<ScanActionResponse>(
+    '/api/v1/merchant/scan',
+    { action: 'voucher', code, customerId, ...branchParam() },
+  );
+  return data;
+}
+
+export async function applyLoyaltyCashback(input: {
+  membershipId: string;
+  amountCents: number;
+  customerId?: string;
+}) {
+  const { data } = await buildClient().post<ScanActionResponse>(
+    '/api/v1/merchant/scan',
+    {
+      action: 'cashback',
+      membershipId: input.membershipId,
+      amountCents: input.amountCents,
+      customerId: input.customerId,
+      ...branchParam(),
+    },
+  );
+  return data;
+}
+
+export async function enrollLoyaltyCustomer(input: {
+  customerId: string;
+  programId: string;
+}) {
+  const { data } = await buildClient().post<
+    ScanActionResponse & { alreadyMember?: boolean }
+  >('/api/v1/merchant/scan', {
+    action: 'enroll',
+    customerId: input.customerId,
+    programId: input.programId,
   });
   return data;
 }
@@ -271,14 +359,11 @@ export async function redeemLoyaltyVoucher(code: string) {
 export async function reverseLoyaltyTransaction(
   transactionId: string,
   reason: string,
+  customerId?: string,
 ) {
-  const { data } = await buildClient().post<{ summary?: string }>(
+  const { data } = await buildClient().post<ScanActionResponse>(
     '/api/v1/merchant/scan',
-    {
-      action: 'reverse',
-      transactionId,
-      reason,
-    },
+    { action: 'reverse', transactionId, reason, customerId },
   );
   return data;
 }
@@ -320,8 +405,7 @@ export async function exchangeOwnerLoyaltySso(
   }
 }
 
-let inFlightSso: Promise<{ token: string; phone: string } | null> | null =
-  null;
+let inFlightSso: Promise<{ token: string; phone: string } | null> | null = null;
 let inFlightSsoToken: string | null = null;
 
 export async function ensureOwnerLoyaltySession(

@@ -108,20 +108,65 @@ const PORTAL_ACTIONS: PortalAction[] = [
   },
 ];
 
-function formatTxDelta(
-  t: MerchantSummaryResponse['recentTransactions'][number],
+function formatDay(value: string | null | undefined, language: string) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(language === 'ms' ? 'ms-MY' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** One plain sentence about the plan: trial / renews / ends / grace (PRS §6.11, §8.10). */
+function subscriptionLine(
+  sub: MerchantSummaryResponse['subscription'],
+  t: ReturnType<typeof useT>['t'],
+  language: string,
 ) {
-  const parts: string[] = [];
-  if (t.pointsDelta)
-    parts.push(`${t.pointsDelta > 0 ? '+' : ''}${t.pointsDelta} pts`);
-  if (t.stampsDelta)
-    parts.push(`${t.stampsDelta > 0 ? '+' : ''}${t.stampsDelta} stamps`);
-  if (t.visitsDelta)
-    parts.push(`${t.visitsDelta > 0 ? '+' : ''}${t.visitsDelta} visits`);
-  if (t.cashbackDeltaCents) {
-    parts.push(`B$ ${(t.cashbackDeltaCents / 100).toFixed(2)}`);
+  const days = String(sub.daysRemaining ?? 0);
+  const date = formatDay(sub.currentPeriodEnd, language);
+  switch (sub.state) {
+    case 'TRIAL':
+      return t('loyalty.subTrial', { days, date });
+    case 'ACTIVE':
+      return sub.autoRenew === false
+        ? t('loyalty.subEnds', { days, date })
+        : t('loyalty.subRenews', { days, date });
+    case 'CANCELLING':
+      return t('loyalty.subEnds', { days, date });
+    case 'GRACE':
+      return t('loyalty.subGrace', {
+        date: formatDay(sub.graceEndsAt, language),
+      });
+    case 'NONE':
+      return t('loyalty.subNone');
+    default:
+      return null;
   }
-  return parts.join(', ') || t.type;
+}
+
+const LIVE_REFRESH_MS = 20_000;
+
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+function formatTxDelta(
+  tx: MerchantSummaryResponse['recentTransactions'][number],
+  t: ReturnType<typeof useT>['t'],
+) {
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+  const parts: string[] = [];
+  if (tx.pointsDelta)
+    parts.push(t('loyalty.deltaPts', { n: signed(tx.pointsDelta) }));
+  if (tx.stampsDelta)
+    parts.push(t('loyalty.deltaStamps', { n: signed(tx.stampsDelta) }));
+  if (tx.visitsDelta)
+    parts.push(t('loyalty.deltaVisits', { n: signed(tx.visitsDelta) }));
+  if (tx.cashbackDeltaCents) {
+    parts.push(`B$ ${(tx.cashbackDeltaCents / 100).toFixed(2)}`);
+  }
+  return parts.join(', ') || tx.type;
 }
 
 export default function LoyaltyHub({ navigation }: Props) {
@@ -131,7 +176,6 @@ export default function LoyaltyHub({ navigation }: Props) {
   const ownerUserId = useAuth(s => s.user?.id ?? null);
   const loyaltyToken = useLoyaltyAuth(state => state.loyaltyToken);
   const loyaltyOwnerId = useLoyaltyAuth(state => state.ownerUserId);
-  const portalUrl = useLoyaltyAuth(state => state.portalUrl);
   const setMerchantId = useLoyaltyAuth(state => state.setMerchantId);
   const clearLoyaltySession = useLoyaltyAuth(
     state => state.clearLoyaltySession,
@@ -145,6 +189,16 @@ export default function LoyaltyHub({ navigation }: Props) {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const setBranches = useLoyaltyAuth(state => state.setBranches);
+  const applySummary = useCallback(
+    (res: MerchantSummaryResponse) => {
+      setSummary(res);
+      setMerchantId(res.merchant.id);
+      setBranches(res.branches ?? [], res.staffBranchId ?? null);
+    },
+    [setMerchantId, setBranches],
+  );
 
   // 'silent' refreshes data already on screen (e.g. on returning to the tab) with no spinner.
   const loadSummary = useCallback(
@@ -171,18 +225,14 @@ export default function LoyaltyHub({ navigation }: Props) {
       } else if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
-        const res = await fetchMerchantSummary();
-        setSummary(res);
-        setMerchantId(res.merchant.id);
+        applySummary(await fetchMerchantSummary());
       } catch (err) {
         if (isLoyaltyUnauthorized(err)) {
           clearLoyaltySession();
           const refreshed = await ensureOwnerLoyaltySession(appToken, language);
           if (refreshed) {
             try {
-              const res = await fetchMerchantSummary();
-              setSummary(res);
-              setMerchantId(res.merchant.id);
+              applySummary(await fetchMerchantSummary());
               return;
             } catch {
               // fall through to error state
@@ -206,7 +256,7 @@ export default function LoyaltyHub({ navigation }: Props) {
       loyaltyOwnerId,
       appToken,
       language,
-      setMerchantId,
+      applySummary,
       clearLoyaltySession,
       t,
     ],
@@ -217,6 +267,19 @@ export default function LoyaltyHub({ navigation }: Props) {
       loadSummary(false, Boolean(summary));
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [hasMatchingLoyalty, loyaltyToken, ownerUserId, appToken]),
+  );
+
+  // PRS §9.10: while the dashboard is on screen, scans made by other staff show up by themselves.
+  const loadSummaryRef = React.useRef(loadSummary);
+  loadSummaryRef.current = loadSummary;
+  useFocusEffect(
+    useCallback(() => {
+      const id = setInterval(
+        () => loadSummaryRef.current(false, true),
+        LIVE_REFRESH_MS,
+      );
+      return () => clearInterval(id);
+    }, []),
   );
 
   const handleReverse = (txId: string) => {
@@ -243,6 +306,9 @@ export default function LoyaltyHub({ navigation }: Props) {
 
   const canReverse = summary?.permissions.includes('reverse');
   const canScan = !summary || summary.permissions.includes('scan');
+  const subLine = summary
+    ? subscriptionLine(summary.subscription, t, language)
+    : null;
   const canCustomers = !summary || summary.permissions.includes('customers');
   const visiblePortalActions = PORTAL_ACTIONS.filter(
     a => !a.perm || !summary || summary.permissions.includes(a.perm),
@@ -298,9 +364,6 @@ export default function LoyaltyHub({ navigation }: Props) {
           <View style={styles.card}>
             <Text style={styles.errorText}>
               {error || t('loyalty.syncFailed')}
-            </Text>
-            <Text style={[styles.muted, { marginBottom: 4 }]}>
-              {`Server: ${portalUrl}`}
             </Text>
             <TouchableOpacity
               style={styles.primaryBtn}
@@ -376,18 +439,210 @@ export default function LoyaltyHub({ navigation }: Props) {
             <View
               style={[
                 styles.statusPill,
-                !summary.subscription.canEarn && styles.statusPillWarn,
+                (!summary.subscription.canEarn ||
+                  summary.subscription.state === 'GRACE') &&
+                  styles.statusPillWarn,
               ]}
             >
               <Text
                 style={[
                   styles.statusPillText,
-                  !summary.subscription.canEarn && { color: colors.error },
+                  (!summary.subscription.canEarn ||
+                    summary.subscription.state === 'GRACE') &&
+                    styles.statusPillTextWarn,
                 ]}
               >
-                {summary.subscription.state}
+                {summary.subscription.state === 'GRACE'
+                  ? t('loyalty.subGraceBadge')
+                  : summary.subscription.state === 'TRIAL'
+                  ? t('loyalty.subTrialBadge')
+                  : summary.subscription.canEarn
+                  ? t('loyalty.subActive')
+                  : t('loyalty.subOff')}
               </Text>
             </View>
+          </View>
+        ) : null}
+
+        {summary?.subscription.pendingPayment ? (
+          <View style={styles.payCard}>
+            <Text style={styles.payTitle}>{t('loyalty.payPending')}</Text>
+            <Text style={styles.muted}>
+              {t('loyalty.payPendingMsg', {
+                amount: `B$ ${(
+                  summary.subscription.pendingPayment.amountCents / 100
+                ).toFixed(2)}`,
+                invoice: summary.subscription.pendingPayment.invoiceNumber,
+              })}
+            </Text>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() =>
+                navigation.navigate('LoyaltyWebPortal', {
+                  path: `/merchant/subscription/checkout/${summary.subscription.pendingPayment?.id}`,
+                  title: t('loyalty.payComplete'),
+                })
+              }
+            >
+              <Text style={styles.primaryBtnText}>
+                {t('loyalty.payComplete')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {summary && summary.subscription.canEarn && subLine ? (
+          <View
+            style={[
+              styles.subLineCard,
+              (summary.subscription.state === 'GRACE' ||
+                (summary.subscription.daysRemaining ?? 99) <= 7) &&
+                styles.subLineWarn,
+            ]}
+          >
+            <Text
+              style={[
+                styles.subLineText,
+                (summary.subscription.state === 'GRACE' ||
+                  (summary.subscription.daysRemaining ?? 99) <= 7) &&
+                  styles.subLineTextWarn,
+              ]}
+            >
+              {subLine}
+            </Text>
+            {summary.subscription.state === 'GRACE' &&
+            summary.permissions.includes('billing') ? (
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={() =>
+                  navigation.navigate('LoyaltyWebPortal', {
+                    path: '/merchant/subscription',
+                    title: t('loyalty.subscription'),
+                  })
+                }
+              >
+                <Text style={styles.primaryBtnText}>{t('loyalty.renew')}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
+        {summary && !summary.subscription.canEarn ? (
+          <View style={styles.warnCard}>
+            <Text style={styles.warnText}>{t('loyalty.subWarn')}</Text>
+            {summary.permissions.includes('billing') ? (
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={() =>
+                  navigation.navigate('LoyaltyWebPortal', {
+                    path: '/merchant/subscription',
+                    title: t('loyalty.subscription'),
+                  })
+                }
+              >
+                <Text style={styles.primaryBtnText}>{t('loyalty.renew')}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
+        {summary &&
+        summary.stats.activePrograms === 0 &&
+        summary.permissions.includes('programs') ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('loyalty.startTitle')}</Text>
+            {(
+              [
+                'loyalty.startStep1',
+                'loyalty.startStep2',
+                'loyalty.startStep3',
+              ] as const
+            ).map((key, i) => (
+              <View key={key} style={styles.stepRow}>
+                <View style={styles.stepNum}>
+                  <Text style={styles.stepNumText}>{i + 1}</Text>
+                </View>
+                <Text style={styles.stepText}>{t(key)}</Text>
+              </View>
+            ))}
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() =>
+                navigation.navigate('LoyaltyWebPortal', {
+                  path: '/merchant/programs/new',
+                  title: t('web.path.newProgram'),
+                })
+              }
+            >
+              <Text style={styles.primaryBtnText}>
+                {t('loyalty.createProgram')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {summary &&
+        summary.programs &&
+        summary.programs.length > 0 &&
+        summary.permissions.includes('programs') ? (
+          <View style={styles.card}>
+            <View style={styles.cardHeadRow}>
+              <Text style={styles.cardTitle}>{t('loyalty.myPrograms')}</Text>
+              <TouchableOpacity
+                onPress={() =>
+                  navigation.navigate('LoyaltyWebPortal', {
+                    path: '/merchant/programs/new',
+                    title: t('web.path.newProgram'),
+                  })
+                }
+              >
+                <Text style={styles.linkText}>{t('loyalty.newProgram')}</Text>
+              </TouchableOpacity>
+            </View>
+            {summary.programs.map(p => {
+              const live = p.status === 'ACTIVE';
+              return (
+                <TouchableOpacity
+                  key={p.id}
+                  style={styles.programRow}
+                  onPress={() =>
+                    navigation.navigate('LoyaltyWebPortal', {
+                      path: `/merchant/programs/${p.id}`,
+                      title: p.name,
+                    })
+                  }
+                >
+                  <View
+                    style={[
+                      styles.programDot,
+                      { backgroundColor: p.color || colors.primary },
+                    ]}
+                  />
+                  <View style={styles.flex1}>
+                    <Text style={styles.txCustomer}>{p.name}</Text>
+                    <Text style={styles.muted}>
+                      {t('loyalty.programMeta', {
+                        type: t(`scan.type.${p.type}` as TranslationKey),
+                        members: String(p.members),
+                        rewards: String(p.rewards),
+                      })}
+                    </Text>
+                  </View>
+                  <View
+                    style={[styles.statusPill, !live && styles.statusPillMuted]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusPillText,
+                        !live && styles.statusPillTextMuted,
+                      ]}
+                    >
+                      {t(`loyalty.status.${p.status}` as TranslationKey)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         ) : null}
 
@@ -447,6 +702,56 @@ export default function LoyaltyHub({ navigation }: Props) {
           </View>
         ) : null}
 
+        {summary && summary.insights ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>
+              {t('loyalty.insightsTitle')}
+            </Text>
+            {summary.stats.totalMembers === 0 ? (
+              <Text style={styles.muted}>{t('loyalty.insEmpty')}</Text>
+            ) : (
+              <>
+                <View style={styles.statsGrid}>
+                  <StatBox
+                    label={t('loyalty.insReturning')}
+                    value={String(summary.insights.returningCustomers)}
+                  />
+                  <StatBox
+                    label={t('loyalty.insRepeat')}
+                    value={pct(summary.insights.repeatCustomerRate)}
+                  />
+                  <StatBox
+                    label={t('loyalty.insRedemption')}
+                    value={pct(summary.insights.redemptionRate)}
+                  />
+                  <StatBox
+                    label={t('loyalty.insRetention')}
+                    value={pct(summary.insights.retentionRate)}
+                  />
+                </View>
+                {summary.insights.topReward ? (
+                  <Text style={styles.muted}>
+                    {t('loyalty.insTopReward', {
+                      name: summary.insights.topReward.name,
+                      count: String(summary.insights.topReward.count),
+                    })}
+                  </Text>
+                ) : null}
+                {summary.insights.bestCampaign ? (
+                  <Text style={styles.muted}>
+                    {t('loyalty.insBestCampaign', {
+                      name: summary.insights.bestCampaign.name,
+                      count: String(
+                        summary.insights.bestCampaign.participations,
+                      ),
+                    })}
+                  </Text>
+                ) : null}
+              </>
+            )}
+          </View>
+        ) : null}
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{t('loyalty.managePortal')}</Text>
           <View style={styles.portalGrid}>
@@ -481,7 +786,7 @@ export default function LoyaltyHub({ navigation }: Props) {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.txCustomer}>{tx.customerName}</Text>
                   <Text style={styles.muted}>
-                    {tx.programName} · {formatTxDelta(tx)}
+                    {tx.programName} · {formatTxDelta(tx, t)}
                     {tx.rewardName ? ` · ${tx.rewardName}` : ''}
                   </Text>
                 </View>
@@ -572,6 +877,26 @@ const styles = StyleSheet.create({
   },
   outlineBtnText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   errorText: { color: colors.error, fontSize: 13, fontWeight: '600' },
+  warnCard: {
+    backgroundColor: colors.errorSoft,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  warnText: { color: colors.error, fontSize: 13, fontWeight: '700' },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.secondaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumText: { fontSize: 12, fontWeight: '800', color: colors.primary },
+  stepText: { flex: 1, fontSize: 13, color: colors.text },
   merchantSwitcher: { gap: 8 },
   merchantChip: {
     paddingHorizontal: 12,
@@ -607,6 +932,42 @@ const styles = StyleSheet.create({
   },
   statusPillWarn: { backgroundColor: colors.errorSoft },
   statusPillText: { fontSize: 11, fontWeight: '800', color: colors.success },
+  statusPillTextWarn: { color: colors.error },
+  statusPillMuted: { backgroundColor: colors.border },
+  statusPillTextMuted: { color: colors.textMuted },
+  payCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    gap: 8,
+  },
+  payTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
+  subLineCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  subLineWarn: {
+    backgroundColor: colors.errorSoft,
+    borderColor: colors.errorSoft,
+  },
+  subLineText: { fontSize: 13, color: colors.text, fontWeight: '600' },
+  subLineTextWarn: { color: colors.error },
+  cardHeadRow: { flexDirection: 'row', alignItems: 'center' },
+  linkText: { color: colors.primary, fontWeight: '800', fontSize: 13 },
+  programRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  programDot: { width: 12, height: 12, borderRadius: 6 },
+  flex1: { flex: 1 },
   quickRow: { flexDirection: 'row', gap: 10 },
   quickBtn: {
     flex: 1,
