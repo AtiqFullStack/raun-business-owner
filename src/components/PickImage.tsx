@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Alert,
 } from 'react-native';
 
 import {
@@ -16,6 +15,7 @@ import {
   ImageLibraryOptions,
 } from 'react-native-image-picker';
 import { useT } from '../i18n';
+import { notice } from '../store/useConfirm';
 
 type ImageSource = 'camera' | 'gallery' | 'both';
 type CameraType = 'front' | 'back';
@@ -57,10 +57,7 @@ const ImagePickerModal = ({
     }
 
     if (response.errorCode) {
-      Alert.alert(
-        'Error',
-        response.errorMessage || 'Something went wrong',
-      );
+      notice(t('common.photoFailed'), response.errorMessage);
       return;
     }
 
@@ -82,10 +79,7 @@ const ImagePickerModal = ({
     }
 
     if (response.errorCode) {
-      Alert.alert(
-        'Error',
-        response.errorMessage || 'Something went wrong',
-      );
+      notice(t('common.photoFailed'), response.errorMessage);
       return;
     }
 

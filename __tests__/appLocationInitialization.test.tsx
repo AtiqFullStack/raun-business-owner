@@ -15,6 +15,7 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('../src/navigation', () => ({ RootStack: () => null }));
 jest.mock('../src/navigation/navigationRef', () => ({ navigationRef: {} }));
 jest.mock('../src/components/Toaster', () => () => null);
+jest.mock('../src/components/ConfirmDialog', () => () => null);
 jest.mock('../src/hooks/useLocation', () => ({
   __esModule: true,
   default: () => ({ getPhysicalLocations: mockGetPhysicalLocations }),

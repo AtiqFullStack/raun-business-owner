@@ -19,7 +19,6 @@ import {
   Coins,
   CreditCard,
   Gift,
-  Globe,
   LogOut,
   Megaphone,
   QrCode,
@@ -163,13 +162,7 @@ function BusinessProfile() {
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
-                  ?.navigate('Loyalty', {
-                    screen: 'LoyaltyWebPortal',
-                    params: {
-                      path: '/merchant/programs',
-                      title: t('web.path.programs'),
-                    },
-                  }),
+                  ?.navigate('Loyalty', { screen: 'LoyaltyPrograms', initial: false }),
             },
             {
               label: t('profile.campaignsOffers'),
@@ -177,10 +170,7 @@ function BusinessProfile() {
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
-                  ?.navigate('Loyalty', {
-                    screen: 'LoyaltyWebPortal',
-                    params: { path: '/merchant/campaigns', title: t('web.path.campaigns') },
-                  }),
+                  ?.navigate('Loyalty', { screen: 'LoyaltyCampaigns', initial: false }),
             },
             {
               label: t('profile.loyaltyCustomers'),
@@ -196,10 +186,7 @@ function BusinessProfile() {
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
-                  ?.navigate('Loyalty', {
-                    screen: 'LoyaltyWebPortal',
-                    params: { path: '/merchant/staff', title: t('web.path.staff') },
-                  }),
+                  ?.navigate('Loyalty', { screen: 'LoyaltyStaff', initial: false }),
             },
             {
               label: t('profile.subscriptionBilling'),
@@ -207,13 +194,7 @@ function BusinessProfile() {
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
-                  ?.navigate('Loyalty', {
-                    screen: 'LoyaltyWebPortal',
-                    params: {
-                      path: '/merchant/subscription',
-                      title: t('web.path.subscription'),
-                    },
-                  }),
+                  ?.navigate('Loyalty', { screen: 'LoyaltySubscription', initial: false }),
             },
             {
               label: t('profile.settlement'),
@@ -221,27 +202,15 @@ function BusinessProfile() {
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
-                  ?.navigate('Loyalty', {
-                    screen: 'LoyaltyWebPortal',
-                    params: {
-                      path: '/merchant/settlement',
-                      title: t('web.path.settlement'),
-                    },
-                  }),
+                  ?.navigate('Loyalty', { screen: 'LoyaltySettlement', initial: false }),
             },
             {
-              label: t('profile.openWebPortal'),
-              icon: <Globe size={16} color={colors.primary} />,
+              label: t('loyalty.profileQr'),
+              icon: <QrCode size={16} color={colors.primary} />,
               onPress: () =>
                 navigation
                   .getParent<BottomTabNavigationProp<MainTabParamList>>()
-                  ?.navigate('Loyalty', {
-                    screen: 'LoyaltyWebPortal',
-                    params: {
-                      path: '/merchant',
-                      title: t('home.merchantWebPortal'),
-                    },
-                  }),
+                  ?.navigate('Loyalty', { screen: 'LoyaltyBusinessProfile', initial: false }),
             },
           ].map((item, index, arr) => (
             <MenuRow

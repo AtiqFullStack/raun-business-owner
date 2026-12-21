@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Alert,
 } from 'react-native';
 import { colors } from '../styles/theme';
 import { vw } from '../utils/responsive';
@@ -15,6 +14,7 @@ import Logo from '../assets/svg/Code/Logo';
 import { navigate } from '../navigation/navigationRef';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useT } from '../i18n';
+import { notice } from '../store/useConfirm';
 
 type DocItem = {
   id: string;
@@ -51,7 +51,7 @@ export default function Documents() {
 
   const handleSubmit = () => {
     if (!allUploaded) {
-      Alert.alert(t('onb.docsMissingTitle'), t('onb.docsMissingMsg'));
+      notice(t('onb.docsMissingTitle'), t('onb.docsMissingMsg'));
       return;
     }
     navigate('ProfileUnderReview');

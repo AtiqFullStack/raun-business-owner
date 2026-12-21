@@ -1,8 +1,8 @@
 import { formatMoney } from '../utils/currency';
+import { confirmThen } from '../store/useConfirm';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   RefreshControl,
@@ -73,17 +73,19 @@ export default function ProviderProfile() {
       ? formatMoney(amount, profile?.currency)
       : t('common.notSet');
   const signOut = () =>
-    Alert.alert(t('profile.signOutTitle'), t('profile.signOutMsg'), [
-      { text: t('profile.staySignedIn'), style: 'cancel' },
+    confirmThen(
       {
-        text: t('common.signOut'),
-        style: 'destructive',
-        onPress: () => {
-          useAuth.getState().logout();
-          resetTo('login');
-        },
+        title: t('profile.signOutTitle'),
+        message: t('profile.signOutMsg'),
+        cancelLabel: t('profile.staySignedIn'),
+        confirmLabel: t('common.signOut'),
+        tone: 'danger',
       },
-    ]);
+      () => {
+        useAuth.getState().logout();
+        resetTo('login');
+      },
+    );
   return (
     <KeyboardWrapper dismissOnTap={false}>
       <View style={styles.screen}>

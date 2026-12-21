@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,11 +12,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   ArrowLeftRight,
   BarChart3,
+  Bell,
   Building2,
   Coins,
   CreditCard,
   Gift,
-  Globe,
   Megaphone,
   RotateCcw,
   ScanLine,
@@ -41,68 +40,78 @@ import { useToast } from '../../store/useToast';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
 import { useT, type TranslationKey } from '../../i18n';
+import { confirmThen } from '../../store/useConfirm';
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyHub'>;
 
-type PortalAction = {
+type ManageAction = {
   labelKey: TranslationKey;
-  path: string;
+  screen:
+    | 'LoyaltyPrograms'
+    | 'LoyaltyCampaigns'
+    | 'LoyaltyTransactions'
+    | 'LoyaltyAnalytics'
+    | 'LoyaltyStaff'
+    | 'LoyaltyBranches'
+    | 'LoyaltySubscription'
+    | 'LoyaltySettlement'
+    | 'LoyaltyBusinessProfile';
   perm?: string;
   Icon: typeof Gift;
 };
 
-const PORTAL_ACTIONS: PortalAction[] = [
+const MANAGE_ACTIONS: ManageAction[] = [
   {
     labelKey: 'home.programs',
-    path: '/merchant/programs',
+    screen: 'LoyaltyPrograms',
     perm: 'programs',
     Icon: Gift,
   },
   {
     labelKey: 'home.campaigns',
-    path: '/merchant/campaigns',
+    screen: 'LoyaltyCampaigns',
     perm: 'campaigns',
     Icon: Megaphone,
   },
   {
     labelKey: 'loyalty.transactions',
-    path: '/merchant/transactions',
+    screen: 'LoyaltyTransactions',
     perm: 'customers',
     Icon: ArrowLeftRight,
   },
   {
     labelKey: 'loyalty.analytics',
-    path: '/merchant/analytics',
+    screen: 'LoyaltyAnalytics',
     perm: 'analytics',
     Icon: BarChart3,
   },
   {
     labelKey: 'home.staff',
-    path: '/merchant/staff',
+    screen: 'LoyaltyStaff',
     perm: 'staff',
     Icon: UserCog,
   },
   {
     labelKey: 'loyalty.branches',
-    path: '/merchant/branches',
+    screen: 'LoyaltyBranches',
     perm: 'staff',
     Icon: Building2,
   },
   {
     labelKey: 'loyalty.subscription',
-    path: '/merchant/subscription',
+    screen: 'LoyaltySubscription',
     perm: 'billing',
     Icon: CreditCard,
   },
   {
     labelKey: 'loyalty.raunPoints',
-    path: '/merchant/settlement',
+    screen: 'LoyaltySettlement',
     perm: 'billing',
     Icon: Coins,
   },
   {
     labelKey: 'loyalty.profileQr',
-    path: '/merchant/settings',
+    screen: 'LoyaltyBusinessProfile',
     perm: 'staff',
     Icon: Settings,
   },
@@ -283,25 +292,26 @@ export default function LoyaltyHub({ navigation }: Props) {
   );
 
   const handleReverse = (txId: string) => {
-    Alert.alert(t('loyalty.reverseTitle'), t('loyalty.reverseMsg'), [
-      { text: t('common.cancel'), style: 'cancel' },
+    confirmThen(
       {
-        text: t('loyalty.reverseBtn'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const r = await reverseLoyaltyTransaction(
-              txId,
-              'Reversed from Business Owner App',
-            );
-            showToast(r.summary || t('loyalty.reversedSuccess'), 'success');
-            loadSummary(true);
-          } catch (err) {
-            showToast(extractLoyaltyError(err), 'error');
-          }
-        },
+        title: t('loyalty.reverseTitle'),
+        message: t('loyalty.reverseMsg'),
+        confirmLabel: t('loyalty.reverseBtn'),
+        tone: 'danger',
       },
-    ]);
+      async () => {
+        try {
+          const r = await reverseLoyaltyTransaction(
+            txId,
+            'Reversed from Business Owner App',
+          );
+          showToast(r.summary || t('loyalty.reversedSuccess'), 'success');
+          loadSummary(true);
+        } catch (err) {
+          showToast(extractLoyaltyError(err), 'error');
+        }
+      },
+    );
   };
 
   const canReverse = summary?.permissions.includes('reverse');
@@ -310,7 +320,7 @@ export default function LoyaltyHub({ navigation }: Props) {
     ? subscriptionLine(summary.subscription, t, language)
     : null;
   const canCustomers = !summary || summary.permissions.includes('customers');
-  const visiblePortalActions = PORTAL_ACTIONS.filter(
+  const visibleManageActions = MANAGE_ACTIONS.filter(
     a => !a.perm || !summary || summary.permissions.includes(a.perm),
   );
 
@@ -327,16 +337,11 @@ export default function LoyaltyHub({ navigation }: Props) {
         right={
           <View style={styles.headerActions}>
             <TouchableOpacity
-              onPress={() =>
-                navigation.navigate('LoyaltyWebPortal', {
-                  path: '/merchant',
-                  title: t('home.merchantWebPortal'),
-                })
-              }
+              onPress={() => navigation.navigate('LoyaltyNotifications')}
               style={styles.headerBtn}
-              accessibilityLabel={t('loyalty.openWebPortal')}
+              accessibilityLabel={t('web.path.notifications')}
             >
-              <Globe size={18} color="#FFFFFF" />
+              <Bell size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         }
@@ -370,20 +375,6 @@ export default function LoyaltyHub({ navigation }: Props) {
               onPress={() => loadSummary(true)}
             >
               <Text style={styles.primaryBtnText}>{t('common.retry')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.outlineBtn}
-              onPress={() =>
-                navigation.navigate('LoyaltyWebPortal', {
-                  path: '/merchant',
-                  title: t('home.merchantWebPortal'),
-                })
-              }
-            >
-              <Globe size={16} color={colors.primary} />
-              <Text style={styles.outlineBtnText}>
-                {t('loyalty.openWebPortal')}
-              </Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -478,9 +469,8 @@ export default function LoyaltyHub({ navigation }: Props) {
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() =>
-                navigation.navigate('LoyaltyWebPortal', {
-                  path: `/merchant/subscription/checkout/${summary.subscription.pendingPayment?.id}`,
-                  title: t('loyalty.payComplete'),
+                navigation.navigate('LoyaltyCheckout', {
+                  paymentId: summary.subscription.pendingPayment!.id,
                 })
               }
             >
@@ -514,12 +504,7 @@ export default function LoyaltyHub({ navigation }: Props) {
             summary.permissions.includes('billing') ? (
               <TouchableOpacity
                 style={styles.primaryBtn}
-                onPress={() =>
-                  navigation.navigate('LoyaltyWebPortal', {
-                    path: '/merchant/subscription',
-                    title: t('loyalty.subscription'),
-                  })
-                }
+                onPress={() => navigation.navigate('LoyaltySubscription')}
               >
                 <Text style={styles.primaryBtnText}>{t('loyalty.renew')}</Text>
               </TouchableOpacity>
@@ -533,12 +518,7 @@ export default function LoyaltyHub({ navigation }: Props) {
             {summary.permissions.includes('billing') ? (
               <TouchableOpacity
                 style={styles.primaryBtn}
-                onPress={() =>
-                  navigation.navigate('LoyaltyWebPortal', {
-                    path: '/merchant/subscription',
-                    title: t('loyalty.subscription'),
-                  })
-                }
+                onPress={() => navigation.navigate('LoyaltySubscription')}
               >
                 <Text style={styles.primaryBtnText}>{t('loyalty.renew')}</Text>
               </TouchableOpacity>
@@ -567,12 +547,7 @@ export default function LoyaltyHub({ navigation }: Props) {
             ))}
             <TouchableOpacity
               style={styles.primaryBtn}
-              onPress={() =>
-                navigation.navigate('LoyaltyWebPortal', {
-                  path: '/merchant/programs/new',
-                  title: t('web.path.newProgram'),
-                })
-              }
+              onPress={() => navigation.navigate('LoyaltyProgramForm')}
             >
               <Text style={styles.primaryBtnText}>
                 {t('loyalty.createProgram')}
@@ -589,12 +564,7 @@ export default function LoyaltyHub({ navigation }: Props) {
             <View style={styles.cardHeadRow}>
               <Text style={styles.cardTitle}>{t('loyalty.myPrograms')}</Text>
               <TouchableOpacity
-                onPress={() =>
-                  navigation.navigate('LoyaltyWebPortal', {
-                    path: '/merchant/programs/new',
-                    title: t('web.path.newProgram'),
-                  })
-                }
+                onPress={() => navigation.navigate('LoyaltyProgramForm')}
               >
                 <Text style={styles.linkText}>{t('loyalty.newProgram')}</Text>
               </TouchableOpacity>
@@ -606,9 +576,8 @@ export default function LoyaltyHub({ navigation }: Props) {
                   key={p.id}
                   style={styles.programRow}
                   onPress={() =>
-                    navigation.navigate('LoyaltyWebPortal', {
-                      path: `/merchant/programs/${p.id}`,
-                      title: p.name,
+                    navigation.navigate('LoyaltyProgramForm', {
+                      programId: p.id,
                     })
                   }
                 >
@@ -755,18 +724,13 @@ export default function LoyaltyHub({ navigation }: Props) {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{t('loyalty.managePortal')}</Text>
           <View style={styles.portalGrid}>
-            {visiblePortalActions.map(({ labelKey, path, Icon }) => {
+            {visibleManageActions.map(({ labelKey, screen, Icon }) => {
               const label = t(labelKey);
               return (
                 <TouchableOpacity
-                  key={path}
+                  key={screen}
                   style={styles.portalTile}
-                  onPress={() =>
-                    navigation.navigate('LoyaltyWebPortal', {
-                      path,
-                      title: label,
-                    })
-                  }
+                  onPress={() => navigation.navigate(screen)}
                 >
                   <View style={styles.portalIcon}>
                     <Icon size={18} color={colors.primary} />

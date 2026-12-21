@@ -44,6 +44,11 @@ export interface SelectProps {
 
   containerStyle?: ViewStyle;
   labelStyle?: TextStyle;
+  /** Restyles the closed field, e.g. as a small chip. */
+  triggerStyle?: ViewStyle;
+  triggerTextStyle?: TextStyle;
+  /** Keeps the label for screen readers and the sheet title, but does not show it above the field. */
+  hideLabel?: boolean;
   error?: string;
 }
 
@@ -59,6 +64,9 @@ export default function Select({
   fullScreen = false,
   containerStyle,
   labelStyle,
+  triggerStyle,
+  triggerTextStyle,
+  hideLabel = false,
   error,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
@@ -84,7 +92,9 @@ export default function Select({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && <Text style={[styles.label, labelStyle]}>{label}</Text>}
+      {label && !hideLabel ? (
+        <Text style={[styles.label, labelStyle]}>{label}</Text>
+      ) : null}
 
       {/* Trigger */}
       <TouchableOpacity
@@ -93,13 +103,18 @@ export default function Select({
         accessibilityRole="button"
         accessibilityLabel={label || placeholder}
         accessibilityState={{ disabled, expanded: open }}
-        style={[styles.trigger, error ? styles.triggerError : null]}
+        style={[
+          styles.trigger,
+          triggerStyle,
+          error ? styles.triggerError : null,
+        ]}
         onPress={() => setOpen(true)}
       >
         {selectedOption?.icon ? <OptionIcon uri={selectedOption.icon} /> : null}
         <Text
           style={[
             styles.triggerText,
+            triggerTextStyle,
             !selectedOption && styles.triggerPlaceholder,
           ]}
           numberOfLines={1}

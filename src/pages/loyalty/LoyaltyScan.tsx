@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -46,6 +45,7 @@ import { useToast } from '../../store/useToast';
 import { colors } from '../../styles/theme';
 import type { LoyaltyStackParamList } from '../../routes/TabNavigation';
 import { useT, type TranslationKey } from '../../i18n';
+import { confirmThen } from '../../store/useConfirm';
 
 type Props = NativeStackScreenProps<LoyaltyStackParamList, 'LoyaltyScan'>;
 type CustomerResult = Extract<ScanLookupResponse, { kind: 'customer' }>;
@@ -191,7 +191,10 @@ export default function LoyaltyScan({ navigation, route }: Props) {
         res.raunPoints && res.raunPoints > 0
           ? ` (+${res.raunPoints} Raun Points)`
           : '';
-      showToast(`${res.message || res.summary || fallbackMessage}${extra}`, 'success');
+      showToast(
+        `${res.message || res.summary || fallbackMessage}${extra}`,
+        'success',
+      );
       const fresh = refreshedCustomer(res);
       if (fresh) setResult(fresh);
       else await runLookup(code);
@@ -205,10 +208,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
   };
 
   const confirm = (title: string, message: string, onYes: () => void) => {
-    Alert.alert(title, message, [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('scan.yesGive'), onPress: onYes },
-    ]);
+    confirmThen({ title, message, confirmLabel: t('scan.yesGive') }, onYes);
   };
 
   const handleRedeemVoucher = (voucherCode: string, name: string) =>
@@ -240,9 +240,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
         }
         right={
           <TouchableOpacity
-            onPress={() =>
-              setCameraOpen(true)
-            }
+            onPress={() => setCameraOpen(true)}
             style={styles.headerBtn}
             accessibilityLabel={t('scan.cameraTitle')}
           >
@@ -295,9 +293,7 @@ export default function LoyaltyScan({ navigation, route }: Props) {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.outlineBtn}
-              onPress={() =>
-                setCameraOpen(true)
-              }
+              onPress={() => setCameraOpen(true)}
             >
               <Camera size={16} color={colors.primary} />
               <Text style={styles.outlineBtnText}>{t('scan.cameraBtn')}</Text>
@@ -324,7 +320,10 @@ export default function LoyaltyScan({ navigation, route }: Props) {
                   return (
                     <TouchableOpacity
                       key={b.id}
-                      style={[styles.branchChip, active && styles.branchChipActive]}
+                      style={[
+                        styles.branchChip,
+                        active && styles.branchChipActive,
+                      ]}
                       onPress={() => setBranchId(active ? null : b.id)}
                     >
                       <Text
@@ -623,7 +622,8 @@ function MembershipCard({
   const type = m.programType;
   const isStamp = STAMP_TYPES.includes(type);
   const active = m.status === 'ACTIVE';
-  const showAmount = m.needsAmount || raunPartner;
+  const minCents = m.minSpendCents ?? 0;
+  const showAmount = m.needsAmount || minCents > 0 || raunPartner;
   const pct = Math.round(Math.max(0, Math.min(1, m.progress.ratio || 0)) * 100);
   const remaining = m.progress.remaining;
   const awarding = busyId === `award:${m.id}`;
@@ -646,8 +646,12 @@ function MembershipCard({
   const handleGive = async () => {
     const cents = amount.trim() ? toCents(amount) : null;
     // A typed amount must be valid; an empty one is only fine when the program does not need it.
-    if (amount.trim() ? !cents : m.needsAmount) {
+    if (amount.trim() ? !cents : m.needsAmount || minCents > 0) {
       showToast(t('scan.enterAmount'), 'error');
+      return;
+    }
+    if (minCents > 0 && (cents ?? 0) < minCents) {
+      showToast(t('scan.belowMin', { min: money(minCents) }), 'error');
       return;
     }
     const ok = await onAward(cents, isStamp ? qty : null);
@@ -712,7 +716,11 @@ function MembershipCard({
           {showAmount ? (
             <View>
               <Text style={styles.fieldHint}>
-                {m.needsAmount ? t('scan.billAmount') : t('scan.billOptional')}
+                {minCents > 0
+                  ? t('scan.billMin', { min: money(minCents) })
+                  : m.needsAmount
+                  ? t('scan.billAmount')
+                  : t('scan.billOptional')}
               </Text>
               <View style={styles.moneyInput}>
                 <Text style={styles.moneyPrefix}>B$</Text>
@@ -909,7 +917,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surfaceMuted,
   },
-  branchChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  branchChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
   branchChipText: { fontSize: 12, fontWeight: '700', color: colors.text },
   branchChipTextActive: { color: '#FFFFFF' },
   tipsCard: {

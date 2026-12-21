@@ -16,7 +16,20 @@ import HomeScreen from '../pages/HomeScreen';
 import LoyaltyHub from '../pages/loyalty/LoyaltyHub';
 import LoyaltyScan from '../pages/loyalty/LoyaltyScan';
 import LoyaltyCustomers from '../pages/loyalty/LoyaltyCustomers';
-import LoyaltyWebPortal from '../pages/loyalty/LoyaltyWebPortal';
+import LoyaltyProgramForm from '../pages/loyalty/LoyaltyProgramForm';
+import LoyaltyPrograms from '../pages/loyalty/LoyaltyPrograms';
+import LoyaltyTransactions from '../pages/loyalty/LoyaltyTransactions';
+import LoyaltyCampaigns from '../pages/loyalty/LoyaltyCampaigns';
+import LoyaltyCampaignForm from '../pages/loyalty/LoyaltyCampaignForm';
+import LoyaltySubscription from '../pages/loyalty/LoyaltySubscription';
+import LoyaltyCheckout from '../pages/loyalty/LoyaltyCheckout';
+import LoyaltyInvoice from '../pages/loyalty/LoyaltyInvoice';
+import LoyaltyNotifications from '../pages/loyalty/LoyaltyNotifications';
+import LoyaltyAnalytics from '../pages/loyalty/LoyaltyAnalytics';
+import LoyaltyStaff from '../pages/loyalty/LoyaltyStaff';
+import LoyaltyBranches from '../pages/loyalty/LoyaltyBranches';
+import LoyaltySettlement from '../pages/loyalty/LoyaltySettlement';
+import LoyaltyBusinessProfile from '../pages/loyalty/LoyaltyBusinessProfile';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -29,7 +42,22 @@ export type LoyaltyStackParamList = {
   LoyaltyHub: undefined;
   LoyaltyScan: { initialCode?: string } | undefined;
   LoyaltyCustomers: undefined;
-  LoyaltyWebPortal: { path?: string; title?: string } | undefined;
+  /** Create a program (no id) or edit one. */
+  LoyaltyProgramForm: { programId?: string } | undefined;
+  LoyaltyPrograms: undefined;
+  LoyaltyTransactions: { branchId?: string } | undefined;
+  LoyaltyCampaigns: undefined;
+  /** Create a campaign (no id) or edit one. */
+  LoyaltyCampaignForm: { campaignId?: string } | undefined;
+  LoyaltySubscription: undefined;
+  LoyaltyCheckout: { paymentId: string };
+  LoyaltyInvoice: { invoiceId: string };
+  LoyaltyNotifications: undefined;
+  LoyaltyAnalytics: undefined;
+  LoyaltyStaff: undefined;
+  LoyaltyBranches: undefined;
+  LoyaltySettlement: undefined;
+  LoyaltyBusinessProfile: undefined;
 };
 export type BookingStackParamList = {
   Booking:
@@ -90,8 +118,45 @@ function LoyaltyTab() {
         component={LoyaltyCustomers}
       />
       <LoyaltyStack.Screen
-        name="LoyaltyWebPortal"
-        component={LoyaltyWebPortal}
+        name="LoyaltyProgramForm"
+        component={LoyaltyProgramForm}
+      />
+      <LoyaltyStack.Screen name="LoyaltyPrograms" component={LoyaltyPrograms} />
+      <LoyaltyStack.Screen
+        name="LoyaltyTransactions"
+        component={LoyaltyTransactions}
+      />
+      <LoyaltyStack.Screen
+        name="LoyaltyCampaigns"
+        component={LoyaltyCampaigns}
+      />
+      <LoyaltyStack.Screen
+        name="LoyaltyCampaignForm"
+        component={LoyaltyCampaignForm}
+      />
+      <LoyaltyStack.Screen
+        name="LoyaltySubscription"
+        component={LoyaltySubscription}
+      />
+      <LoyaltyStack.Screen name="LoyaltyCheckout" component={LoyaltyCheckout} />
+      <LoyaltyStack.Screen name="LoyaltyInvoice" component={LoyaltyInvoice} />
+      <LoyaltyStack.Screen
+        name="LoyaltyNotifications"
+        component={LoyaltyNotifications}
+      />
+      <LoyaltyStack.Screen
+        name="LoyaltyAnalytics"
+        component={LoyaltyAnalytics}
+      />
+      <LoyaltyStack.Screen name="LoyaltyStaff" component={LoyaltyStaff} />
+      <LoyaltyStack.Screen name="LoyaltyBranches" component={LoyaltyBranches} />
+      <LoyaltyStack.Screen
+        name="LoyaltySettlement"
+        component={LoyaltySettlement}
+      />
+      <LoyaltyStack.Screen
+        name="LoyaltyBusinessProfile"
+        component={LoyaltyBusinessProfile}
       />
     </LoyaltyStack.Navigator>
   );
@@ -154,7 +219,7 @@ export default function MainStack() {
           component={LoyaltyTab}
           options={{
             title: t('tabs.loyalty'),
-            // Leaving the tab closes any opened portal/scan screen, so coming
+            // Leaving the tab closes any opened page or scan screen, so coming
             // back always shows the Loyalty hub with its widgets.
             popToTopOnBlur: true,
             tabBarLabel: ({ focused, color }) => (

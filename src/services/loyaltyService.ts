@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../var/config';
 import { useAuth } from '../store/useAuth';
+import { useLanguage } from '../store/useLanguage';
 import { useLoyaltyAuth } from '../store/useLoyaltyAuth';
 
 export type MerchantSummaryResponse = {
@@ -121,6 +122,8 @@ export type ScanLookupResponse =
           remaining: number | null;
         };
         needsAmount: boolean;
+        /** Smallest bill that earns, in cents; 0 or missing when there is none. */
+        minSpendCents?: number;
         rewards: Array<{
           id: string;
           name: string;
@@ -163,12 +166,13 @@ export type ScanLookupResponse =
       };
     };
 
-function buildClient() {
+export function buildClient() {
   const { portalUrl, loyaltyToken, merchantId } = useLoyaltyAuth.getState();
   return axios.create({
     baseURL: portalUrl,
     timeout: 12000,
     headers: {
+      'X-Locale': useLanguage.getState().language,
       'ngrok-skip-browser-warning': 'true',
       ...(loyaltyToken ? { Authorization: `Bearer ${loyaltyToken}` } : {}),
       ...(merchantId ? { 'X-Merchant-Id': merchantId } : {}),
@@ -224,6 +228,101 @@ export async function fetchMerchantSummary() {
     '/api/v1/merchant/summary',
   );
   return data;
+}
+
+export type ProgramType =
+  | 'STAMP'
+  | 'POINTS'
+  | 'SPEND'
+  | 'VISIT'
+  | 'CASHBACK'
+  | 'BUY_X_GET_Y'
+  | 'MEMBERSHIP';
+
+/** Form values as text, named like the portal's own form fields. */
+export type FormFields = Record<string, string>;
+
+export type ProgramReward = {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+  redeemedCount: number;
+  fields: FormFields;
+};
+
+export type ProgramDetail = {
+  id: string;
+  type: ProgramType;
+  status: string;
+  statusReason: string | null;
+  fields: FormFields;
+  rewards: ProgramReward[];
+  logoUrl?: string | null;
+  backgroundUrl?: string | null;
+  members?: number;
+  tiers?: Array<{ id: string; fields: FormFields }>;
+};
+
+/** New images as data URLs, keyed by form field. */
+export type FormImages = Record<string, string>;
+
+export type ProgramAction =
+  | { action: 'create'; fields: FormFields; images?: FormImages }
+  | {
+      action: 'update';
+      programId: string;
+      fields: FormFields;
+      images?: FormImages;
+    }
+  | {
+      action: 'status';
+      programId: string;
+      op: 'activate' | 'deactivate' | 'archive' | 'restore' | 'duplicate';
+    }
+  | {
+      action: 'tier';
+      programId: string;
+      tierId?: string;
+      fields: FormFields;
+    }
+  | { action: 'deleteTier'; tierId: string }
+  | {
+      action: 'reward';
+      programId: string;
+      rewardId?: string;
+      fields: FormFields;
+    }
+  | {
+      action: 'rewardStatus';
+      rewardId: string;
+      status: 'ACTIVE' | 'PAUSED' | 'REMOVED';
+    };
+
+export async function fetchLoyaltyProgram(id: string) {
+  const { data } = await buildClient().get<{ program: ProgramDetail }>(
+    '/api/v1/merchant/programs',
+    { params: { id } },
+  );
+  return data.program;
+}
+
+/** Every program write answers with the program as saved. */
+export async function sendProgramAction(input: ProgramAction) {
+  const { data } = await buildClient().post<{ program: ProgramDetail }>(
+    '/api/v1/merchant/programs',
+    input,
+  );
+  return data.program;
+}
+
+/** Which form fields the server refused, and why. */
+export function extractFieldErrors(err: unknown): FormFields {
+  if (!axios.isAxiosError(err)) return {};
+  return (
+    (err.response?.data as { error?: { fields?: FormFields } })?.error
+      ?.fields ?? {}
+  );
 }
 
 export async function fetchMerchantCustomers(q = '') {
@@ -376,17 +475,24 @@ export async function registerOwnerLoyaltyDevice(
   await buildClient().post('/api/v1/devices', { token, platform });
 }
 
+type OwnerLoyaltySso = {
+  token: string;
+  phone: string;
+  merchantId?: string | null;
+};
+
 export async function exchangeOwnerLoyaltySso(
   appToken: string,
   locale: 'en' | 'ms',
-): Promise<{ token: string; phone: string } | null> {
+): Promise<OwnerLoyaltySso | null> {
   if (!appToken) return null;
   try {
     const base = API_BASE_URL.replace(/\/+$/, '');
     const { data } = await axios.post<{
-      data?: { token?: string; phone?: string };
+      data?: { token?: string; phone?: string; merchantId?: string | null };
       token?: string;
       phone?: string;
+      merchantId?: string | null;
     }>(
       `${base}/auth/loyalty-sso`,
       { locale },
@@ -397,7 +503,12 @@ export async function exchangeOwnerLoyaltySso(
     );
     const payload = data?.data ?? data;
     if (payload?.token && payload?.phone) {
-      return { token: payload.token, phone: payload.phone };
+      // The portal names the business this Raun account is; one phone can own several.
+      return {
+        token: payload.token,
+        phone: payload.phone,
+        merchantId: payload.merchantId ?? null,
+      };
     }
     return null;
   } catch {
@@ -405,7 +516,7 @@ export async function exchangeOwnerLoyaltySso(
   }
 }
 
-let inFlightSso: Promise<{ token: string; phone: string } | null> | null = null;
+let inFlightSso: Promise<OwnerLoyaltySso | null> | null = null;
 let inFlightSsoToken: string | null = null;
 
 export async function ensureOwnerLoyaltySession(

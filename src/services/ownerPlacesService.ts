@@ -7,6 +7,8 @@ export type OwnerPlace = {
   address: string;
   area: string;
   city: string;
+  /** District in Brunei, state or province elsewhere. Missing from older backends. */
+  district?: string;
   pinCode: string;
   countryCode: string;
   coordinates: MapCoordinates;

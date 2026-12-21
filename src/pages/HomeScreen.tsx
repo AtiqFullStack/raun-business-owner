@@ -16,7 +16,7 @@ import {
   Bell,
   CreditCard,
   Gift,
-  Globe,
+  ArrowLeftRight,
   LogOut,
   Megaphone,
   Menu,
@@ -38,7 +38,7 @@ import {
 import type { MainTabParamList } from '../routes/TabNavigation';
 import { colors } from '../styles/theme';
 import Logo from '../assets/svg/Logo.svg';
-import { useT } from '../i18n';
+import { useT, type TranslationKey } from '../i18n';
 import { LanguagePill } from '../components/LanguageSwitcher';
 import { HEADER_TOP_GAP } from '../components/CommonHeader';
 
@@ -208,9 +208,8 @@ function BusinessHomeScreen() {
       Icon: Gift,
       onPress: () =>
         navigation.navigate('Loyalty', {
-          screen: 'LoyaltyWebPortal',
+          screen: 'LoyaltyPrograms',
           initial: false,
-          params: { path: '/merchant/programs', title: t('web.path.programs') },
         }),
     },
     {
@@ -218,12 +217,8 @@ function BusinessHomeScreen() {
       Icon: Megaphone,
       onPress: () =>
         navigation.navigate('Loyalty', {
-          screen: 'LoyaltyWebPortal',
+          screen: 'LoyaltyCampaigns',
           initial: false,
-          params: {
-            path: '/merchant/campaigns',
-            title: t('web.path.campaigns'),
-          },
         }),
     },
     {
@@ -231,9 +226,8 @@ function BusinessHomeScreen() {
       Icon: UserCog,
       onPress: () =>
         navigation.navigate('Loyalty', {
-          screen: 'LoyaltyWebPortal',
+          screen: 'LoyaltyStaff',
           initial: false,
-          params: { path: '/merchant/staff', title: t('web.path.staff') },
         }),
     },
     {
@@ -241,12 +235,8 @@ function BusinessHomeScreen() {
       Icon: CreditCard,
       onPress: () =>
         navigation.navigate('Loyalty', {
-          screen: 'LoyaltyWebPortal',
+          screen: 'LoyaltySubscription',
           initial: false,
-          params: {
-            path: '/merchant/subscription',
-            title: t('web.path.subscription'),
-          },
         }),
     },
   ];
@@ -306,7 +296,9 @@ function BusinessHomeScreen() {
           </Text>
           <Text style={styles.greetingSubtitle}>
             {loyaltySummary
-              ? `${loyaltySummary.merchant.name} · ${loyaltySummary.subscription.state}`
+              ? `${loyaltySummary.merchant.name} · ${t(
+                  `lm.status.${loyaltySummary.subscription.state}` as TranslationKey,
+                )}`
               : t('home.manageSub')}
           </Text>
         </View>
@@ -393,17 +385,19 @@ function BusinessHomeScreen() {
               style={styles.loyaltyOutlineBtn}
               onPress={() =>
                 navigation.navigate('Loyalty', {
-                  screen: 'LoyaltyWebPortal',
+                  screen: 'LoyaltyTransactions',
                   initial: false,
-                  params: {
-                    path: '/merchant',
-                    title: t('home.merchantWebPortal'),
-                  },
                 })
               }
             >
-              <OptionalIcon Icon={Globe} size={14} color={colors.primary} />
-              <Text style={styles.loyaltyOutlineText}>{t('home.portal')}</Text>
+              <OptionalIcon
+                Icon={ArrowLeftRight}
+                size={14}
+                color={colors.primary}
+              />
+              <Text style={styles.loyaltyOutlineText}>
+                {t('loyalty.transactions')}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

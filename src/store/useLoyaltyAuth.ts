@@ -123,6 +123,23 @@ export const useLoyaltyAuth = create<LoyaltyAuthState>()(
     {
       name: 'loyalty-auth-storage',
       storage: createJSONStorage(() => resolveAsyncStorage()),
+      // v1: the session opens the business signed in to in the Raun app, so older sessions
+      // (which could point at another business with the same phone) connect again once.
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as Partial<LoyaltyAuthState>;
+        if (version >= 1) return state as LoyaltyAuthState;
+        return {
+          ...state,
+          loyaltyToken: null,
+          loyaltyPhone: null,
+          merchantId: null,
+          ownerUserId: null,
+          branchId: null,
+          branches: [],
+          lockedBranchId: null,
+        } as LoyaltyAuthState;
+      },
       onRehydrateStorage: () => state => {
         if (state && isStalePortalUrl(state.portalUrl)) {
           state.setPortalUrl(LOYALTY_PORTAL_URL);
